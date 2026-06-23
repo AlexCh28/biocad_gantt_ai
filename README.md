@@ -1,8 +1,8 @@
 # BIOCAD Gantt AI
 
-MVP AI-native Gantt planner: interactive Gantt chart, Excel import/export, and natural-language plan editing via AI chat.
+MVP AI-native планировщик Ганта: интерактивная диаграмма Ганта, импорт/экспорт Excel и редактирование плана на естественном языке через AI-чат.
 
-## Stack
+## Стек
 
 - **Frontend:** React, TypeScript, Vite, [@svar-ui/react-gantt](https://www.npmjs.com/package/@svar-ui/react-gantt)
 - **Backend:** FastAPI, SQLAlchemy 2.x (async), Alembic, uv
@@ -10,7 +10,7 @@ MVP AI-native Gantt planner: interactive Gantt chart, Excel import/export, and n
 - **LLM:** OpenRouter API
 - **Agent tools:** MCP (Model Context Protocol)
 
-## Project structure
+## Структура проекта
 
 ```text
 biocad-gantt-ai/
@@ -18,51 +18,68 @@ biocad-gantt-ai/
 ├── docker-compose.yaml
 ├── .gitignore
 ├── app/
-│   ├── backend/          # FastAPI application
-│   └── frontend/         # React + Vite application
+│   ├── backend/          # Приложение FastAPI
+│   └── frontend/         # Приложение React + Vite
 ├── local/
-│   └── db/               # Local PostgreSQL service
+│   └── db/               # Локальный сервис PostgreSQL
 │       ├── .env.example
 │       ├── .gitignore
-│       └── data/         # PostgreSQL data (not in git)
+│       └── data/         # Данные PostgreSQL (не в git)
 ├── docs/
 ├── examples/
 └── scripts/
-    ├── dev/              # Local development scripts
-    └── prod/             # Production scripts (stubs)
+    ├── dev/              # Скрипты локальной разработки
+    │   ├── db/           # PostgreSQL
+    │   ├── backend/      # Backend (FastAPI)
+    │   └── frontend/     # Frontend (Vite)
+    └── prod/             # Продакшен-скрипты (заглушки)
 ```
 
-## Environment architecture
+## Архитектура окружения
 
-Each layer has its own `.env` file. They are **not** mixed:
+У каждого слоя свой файл `.env`. Они **не** смешиваются:
 
-| Layer | Env file | Purpose |
-|-------|----------|---------|
-| PostgreSQL | `local/db/.env` | Docker container credentials |
-| Backend | `app/backend/.env` | FastAPI app, DB URL, OpenRouter |
-| Frontend | `app/frontend/.env` | Vite build-time variables |
+| Слой | Файл окружения | Назначение |
+|------|----------------|------------|
+| PostgreSQL | `local/db/.env` | Учётные данные Docker-контейнера |
+| Backend | `app/backend/.env` | Приложение FastAPI, URL БД, OpenRouter |
+| Frontend | `app/frontend/.env` | Переменные сборки Vite |
 
-Copy `.env.example` to `.env` in each directory for local development. Only `.env.example` files are committed to git.
+Скопируйте `.env.example` в `.env` в каждой директории для локальной разработки. В git коммитятся только файлы `.env.example`.
 
-## Local development
+## Локальная разработка
 
-### 1. Start PostgreSQL
+### 1. Запуск PostgreSQL
 
 ```bash
-./scripts/dev/up.sh
+./scripts/dev/db/up.sh
 ```
 
-PostgreSQL runs in Docker. Data is stored in `local/db/data/`.
+PostgreSQL работает в Docker. Данные хранятся в `local/db/data/`.
 
-### 2. Stop dev infrastructure
+### 2. Остановка dev-инфраструктуры
 
 ```bash
-./scripts/dev/down.sh
+./scripts/dev/db/down.sh
 ```
 
-Data in `local/db/data/` is preserved.
+Данные в `local/db/data/` сохраняются.
 
-### 3. Run backend
+### 3. Запуск backend
+
+```bash
+./scripts/dev/backend/up.sh
+```
+
+Health check: http://localhost:8000/health
+
+Остановка:
+
+```bash
+./scripts/dev/backend/down.sh
+```
+
+Альтернатива (foreground, для отладки):
 
 ```bash
 cd app/backend
@@ -70,9 +87,21 @@ uv sync
 uv run uvicorn app.main:app --reload
 ```
 
-Health check: http://localhost:8000/health
+### 4. Запуск frontend
 
-### 4. Run frontend
+```bash
+./scripts/dev/frontend/up.sh
+```
+
+Откройте http://localhost:5173
+
+Остановка:
+
+```bash
+./scripts/dev/frontend/down.sh
+```
+
+Альтернатива (foreground, для отладки):
 
 ```bash
 cd app/frontend
@@ -80,23 +109,21 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173
+## Примечания
 
-## Notes
+- **Интеграция с LLM** будет использовать [OpenRouter](https://openrouter.ai/) (`OPENROUTER_API_KEY` в `app/backend/.env`).
+- **Диаграмма Ганта** использует `@svar-ui/react-gantt` (на текущем этапе — заглушка).
+- **PostgreSQL** для dev запускается через Docker Compose; backend и frontend пока работают локально вне Docker.
+- **Продакшен**-скрипты в `scripts/prod/` — заглушки; полный Docker-деплой будет позже.
 
-- **LLM integration** will use [OpenRouter](https://openrouter.ai/) (`OPENROUTER_API_KEY` in `app/backend/.env`).
-- **Gantt chart** uses `@svar-ui/react-gantt` (stub on this phase).
-- **PostgreSQL** for dev is started via Docker Compose; backend and frontend run locally outside Docker for now.
-- **Production** scripts in `scripts/prod/` are placeholders; full Docker deployment comes later.
+## Дорожная карта (следующие этапы)
 
-## Roadmap (next phases)
-
-- [ ] Seed/test data for Gantt chart
-- [ ] Gantt rendering with `@svar-ui/react-gantt`
-- [ ] Excel import
-- [ ] Excel export
-- [ ] AI chat UI and backend integration
-- [ ] MCP tools for plan manipulation
-- [ ] OpenRouter LLM integration
-- [ ] PostgreSQL persistence (models + migrations)
-- [ ] Production deployment (Docker: postgres + backend + frontend)
+- [ ] Тестовые/seed-данные для диаграммы Ганта
+- [ ] Отрисовка диаграммы Ганта с `@svar-ui/react-gantt`
+- [ ] Импорт Excel
+- [ ] Экспорт Excel
+- [ ] UI AI-чата и интеграция с backend
+- [ ] MCP-инструменты для работы с планом
+- [ ] Интеграция с OpenRouter LLM
+- [ ] Персистентность PostgreSQL (модели + миграции)
+- [ ] Продакшен-деплой (Docker: postgres + backend + frontend)

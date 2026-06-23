@@ -1,4 +1,5 @@
 .env
+.run/
 node_modules/
 dist/
 coverage/

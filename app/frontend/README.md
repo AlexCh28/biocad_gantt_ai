@@ -1,26 +1,26 @@
 # BIOCAD Gantt AI — Frontend
 
-React + TypeScript + Vite frontend for the AI-native Gantt planner.
+Frontend на React + TypeScript + Vite для AI-native планировщика Ганта.
 
-## Setup
+## Настройка
 
 ```bash
 cp .env.example .env
 npm install
 ```
 
-## Run locally
+## Локальный запуск
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:5173
+Откройте http://localhost:5173
 
-## Environment
+## Окружение
 
-Frontend reads configuration from `app/frontend/.env`. See `.env.example` for available variables.
+Frontend читает конфигурацию из `app/frontend/.env`. Доступные переменные — в `.env.example`.
 
-## Dependencies
+## Зависимости
 
-- [@svar-ui/react-gantt](https://www.npmjs.com/package/@svar-ui/react-gantt) — Gantt chart component (stub on this phase)
+- [@svar-ui/react-gantt](https://www.npmjs.com/package/@svar-ui/react-gantt) — компонент диаграммы Ганта (на текущем этапе — заглушка)

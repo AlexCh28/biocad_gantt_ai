@@ -1,20 +1,20 @@
 # BIOCAD Gantt AI — Backend
 
-FastAPI backend for the AI-native Gantt planner.
+Backend на FastAPI для AI-native планировщика Ганта.
 
-## Prerequisites
+## Требования
 
 - Python 3.12+
 - [uv](https://docs.astral.sh/uv/)
 
-## Setup
+## Настройка
 
 ```bash
 cp .env.example .env
 uv sync
 ```
 
-## Run locally
+## Локальный запуск
 
 ```bash
 uv run uvicorn app.main:app --reload
@@ -22,23 +22,23 @@ uv run uvicorn app.main:app --reload
 
 Health check: `GET http://localhost:8000/health`
 
-## Database migrations
+## Миграции базы данных
 
-Alembic is configured for async SQLAlchemy. Run commands from `app/backend`:
+Alembic настроен для async SQLAlchemy. Команды выполняйте из `app/backend`:
 
 ```bash
-# Create a new migration (after adding models)
-uv run alembic revision --autogenerate -m "describe change"
+# Создать новую миграцию (после добавления моделей)
+uv run alembic revision --autogenerate -m "описание изменения"
 
-# Apply migrations
+# Применить миграции
 uv run alembic upgrade head
 
-# Roll back one migration
+# Откатить одну миграцию
 uv run alembic downgrade -1
 ```
 
-Ensure PostgreSQL is running (`../../scripts/dev/up.sh`) before applying migrations.
+Перед применением миграций убедитесь, что PostgreSQL запущен (`../../scripts/dev/db/up.sh`).
 
-## Environment
+## Окружение
 
-Backend reads configuration from `app/backend/.env`. See `.env.example` for available variables.
+Backend читает конфигурацию из `app/backend/.env`. Доступные переменные — в `.env.example`.
