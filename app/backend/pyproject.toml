@@ -1,0 +1,26 @@
+[project]
+name = "biocad-gantt-backend"
+version = "0.1.0"
+description = "BIOCAD Gantt AI backend"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "pydantic-settings",
+    "sqlalchemy",
+    "asyncpg",
+    "alembic",
+    "httpx",
+    "openpyxl",
+    "pandas",
+    "greenlet",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
