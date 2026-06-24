@@ -340,19 +340,39 @@ npm run dev
 1. `cp local/db/.env.example local/db/.env`
 2. `cp app/backend/.env.example app/backend/.env` и указать `OPENROUTER_API_KEY`
 3. `docker compose -f docker-compose.yaml up --build -d`
-4. Проверить: http://localhost:8080, http://localhost:8000/health, http://localhost:8000/docs
+4. Проверить (локально): http://localhost:8080, http://localhost:8000/health, http://localhost:8000/docs
 5. Smoke: seed → chat → export Excel
+
+После смены `VITE_API_BASE_URL` нужен **rebuild** frontend-образа (`up --build`).
 
 ```bash
 docker compose -f docker-compose.yaml up --build
 ```
 
-После запуска:
+После запуска (локально):
 
 - frontend: http://localhost:8080
 - backend: http://localhost:8000
 - Swagger: http://localhost:8000/docs
 - PostgreSQL: localhost:5432
+
+### Деплой на домен (biocad.alex28.ru)
+
+Frontend в Docker проксирует `/api/*` и `/health` на backend-контейнер; сборка использует пустой `VITE_API_BASE_URL` — браузер обращается к API по относительным путям (`/api/plan/...`).
+
+Схема с внешним nginx на сервере:
+
+- `:80` / `:443` → `localhost:8080` (frontend-контейнер)
+- `/docs` → `localhost:8000/docs` (Swagger напрямую на backend)
+
+Проверка на домене:
+
+- http://biocad.alex28.ru/ — SPA
+- http://biocad.alex28.ru/health — `{"status":"ok"}`
+- http://biocad.alex28.ru/docs — Swagger
+- DevTools → Network: запросы на `/api/plan/*`, не на `localhost:8000`
+
+Если Swagger не загружает схему, добавьте на host nginx проксирование `/openapi.json` → `localhost:8000/openapi.json`.
 
 Остановка:
 

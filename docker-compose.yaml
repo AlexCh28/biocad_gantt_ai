@@ -23,7 +23,8 @@ services:
       - ./app/backend/.env
     environment:
       DATABASE_URL: postgresql+asyncpg://biocad:biocad@postgres:5432/biocad_gantt
-      BACKEND_CORS_ORIGINS: http://localhost:5173,http://localhost:8080,http://localhost
+      BACKEND_CORS_ORIGINS: http://biocad.alex28.ru,https://biocad.alex28.ru,http://localhost:5173,http://localhost:8080
+      OPENROUTER_SITE_URL: http://biocad.alex28.ru
     ports:
       - "8000:8000"
     depends_on:
@@ -35,7 +36,7 @@ services:
       context: ./app/frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_BASE_URL: http://localhost:8000
+        VITE_API_BASE_URL: ""
     container_name: biocad-gantt-frontend
     ports:
       - "8080:80"
