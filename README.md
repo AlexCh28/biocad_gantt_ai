@@ -2,6 +2,26 @@
 
 MVP AI-native планировщик Ганта: интерактивная диаграмма Ганта, импорт/экспорт Excel и редактирование плана на естественном языке через AI-чат.
 
+## Содержание репозитория
+
+- [Демо](#демо)
+- [Запуск](#локальная-разработка) · [Docker](#полный-запуск-через-docker-канонический-деплой-mvp)
+- [Архитектура](#архитектура-приложения)
+- [Принятые решения](#принятые-архитектурные-решения)
+- [ИИ-ассистенты при разработке](#использование-ии-ассистентов-при-разработке)
+- [Пример Excel](examples/sample_plan.xlsx)
+- [Roadmap to production](docs/ROADMAP_TO_PRODUCTION.md)
+
+## Демо
+
+Сценарий: **импорт Excel → правка плана через AI-чат → экспорт Excel**.
+
+Для воспроизведения используйте [`examples/sample_plan.xlsx`](examples/sample_plan.xlsx).
+
+[Скачать demo.mp4](docs/demo.mp4)
+
+<video src="docs/demo.mp4" controls width="800"></video>
+
 ## Стек
 
 - **Frontend:** React, TypeScript, Vite, [@svar-ui/react-gantt](https://www.npmjs.com/package/@svar-ui/react-gantt)
@@ -26,7 +46,10 @@ biocad-gantt-ai/
 │       ├── .gitignore
 │       └── data/         # Данные PostgreSQL (не в git)
 ├── docs/
+│   ├── demo.mp4                      # Демо-видео основного сценария
+│   └── ROADMAP_TO_PRODUCTION.md
 ├── examples/
+│   └── sample_plan.xlsx              # Пример Excel для импорта
 └── scripts/
     ├── dev/              # Скрипты локальной разработки
     │   ├── db/           # PostgreSQL
@@ -159,10 +182,17 @@ npm install && npm run test:run
 
 ## Использование ИИ-ассистентов при разработке
 
-При создании проекта использовались ИИ-ассистенты как инструменты разработки (не путать с runtime-чатом приложения через OpenRouter):
+При создании проекта использовались ИИ-ассистенты как **инструменты разработки**. Это не путать с **ИИ в продукте** — runtime-чатом приложения через OpenRouter (`POST /api/plan/chat`).
 
-- **Cursor** — генерация плана реализации, написание кода, отладка.
-- **ChatGPT** — консультации по подходам, общий план реализации, составление промптов для Cursor.
+| Область | Cursor | ChatGPT |
+|---------|--------|---------|
+| Архитектура MVP | Планирование структуры backend/frontend, docker-compose | Обсуждение подходов: stateless API, MCP in-process |
+| Backend | FastAPI routes, schedule engine, excel import/export, agent + tools, pytest | Промпты для сложных задач |
+| Frontend | React-компоненты, planApi, Gantt, ChatPanel, Vitest | UX-идеи |
+| DevOps | Dockerfile, nginx proxy, настройка домена biocad.alex28.ru | — |
+| Документация | README, ROADMAP | Структура разделов |
+
+Типичный рабочий процесс: ChatGPT — обсуждение подхода и формулировка задачи; Cursor — реализация, рефакторинг, тесты и отладка по коду репозитория.
 
 ## Реализованный этап: модель плана и API
 
@@ -400,4 +430,4 @@ docker compose -f docker-compose.yaml down
 - [ ] Персистентность PostgreSQL (модели + миграции)
 - [x] Продакшен-деплой (Docker: postgres + backend + frontend)
 
-Подробнее: [`docs/ROADMAP_TO_PRODUCTION.md`](docs/ROADMAP_TO_PRODUCTION.md)
+Полный документ: [Roadmap to production](docs/ROADMAP_TO_PRODUCTION.md) — технические долги, риски, порядок закрытия до боевого состояния.

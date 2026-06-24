@@ -64,7 +64,7 @@
 | Потеря плана при refresh | Потеря несохранённых правок | Export Excel; persistence — post-MVP |
 | Ошибки LLM (неверный action) | Некорректное изменение плана | Валидация на backend; пользователь видит ошибку |
 | Стоимость OpenRouter | Расход токенов | Internal demo; лимиты — post-MVP |
-| CORS `localhost` origins | Нужна настройка при смене домена | Обновить `BACKEND_CORS_ORIGINS` в compose |
+| CORS и домен деплоя | Запросы с неразрешённого origin заблокированы | `biocad.alex28.ru` настроен в compose; при смене домена обновить `BACKEND_CORS_ORIGINS` |
 | Hardcoded DB credentials в compose | Небезопасно для публичного деплоя | OK для internal; вынести в secrets позже |
 
 ## Порядок закрытия (post-MVP phases)
@@ -88,6 +88,7 @@ flowchart TD
 
 - Docker Compose из корня, документация, smoke-тесты
 - Деплой во внутреннюю сеть
+- Демо-видео (`docs/demo.mp4`) и пример Excel (`examples/sample_plan.xlsx`) в репозитории
 
 ### Phase 1 — Persistence
 
