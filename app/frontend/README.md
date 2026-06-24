@@ -6,6 +6,7 @@ Frontend на React + TypeScript + Vite для AI-native планировщик�
 
 - при открытии страницы загружается seed-план с backend (`GET /api/plan/seed`);
 - отображается базовая диаграмма Ганта (`@svar-ui/react-gantt`) и список задач;
+- по клику на задачу открывается модальное окно с деталями задачи;
 - кнопки **Upload Excel** и **Export Excel**;
 - AI-чат подключён к `/api/plan/chat` (пока заглушка).
 
@@ -19,6 +20,7 @@ src/
 ├── utils/ganttMapper.ts # маппинг TaskDto → формат @svar-ui/react-gantt
 ├── components/
 │   ├── GanttView/       # Gantt chart, toolbar, task list
+│   ├── TaskDetailsModal/ # modal with task details
 │   └── ChatPanel/       # chat UI
 └── styles/app.css
 ```

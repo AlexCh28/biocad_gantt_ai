@@ -20,6 +20,7 @@ type GanttViewProps = {
   onImportExcel: (file: File) => Promise<void>;
   onExportExcel: () => Promise<void>;
   onRetry: () => Promise<void>;
+  onTaskClick: (task: TaskDto) => void;
 };
 
 export function GanttView({
@@ -30,6 +31,7 @@ export function GanttView({
   onImportExcel,
   onExportExcel,
   onRetry,
+  onTaskClick,
 }: GanttViewProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -101,6 +103,12 @@ export function GanttView({
                     cellHeight={36}
                     cellWidth={40}
                     cellBorders="full"
+                    onSelectTask={(event) => {
+                      const task = tasks.find((item) => item.id === String(event.id));
+                      if (task) {
+                        onTaskClick(task);
+                      }
+                    }}
                   />
                 </Tooltip>
               </Locale>

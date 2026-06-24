@@ -117,4 +117,20 @@ describe("App", () => {
     resolveSeed?.({ tasks: sampleTasks });
     expect(await screen.findByTestId("gantt-chart")).toBeInTheDocument();
   });
+
+  it("opens task details modal when a task is clicked", async () => {
+    const user = userEvent.setup();
+
+    render(<App />);
+    await screen.findByTestId("gantt-chart");
+
+    await user.click(screen.getByRole("button", { name: "Задача A" }));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getAllByText("Задача A").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: ru.taskDetails.close }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });

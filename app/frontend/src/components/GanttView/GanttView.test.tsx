@@ -25,6 +25,7 @@ function renderGanttView(
     onImportExcel: vi.fn().mockResolvedValue(undefined),
     onExportExcel: vi.fn().mockResolvedValue(undefined),
     onRetry: vi.fn().mockResolvedValue(undefined),
+    onTaskClick: vi.fn(),
     ...overrides,
   };
 
@@ -74,6 +75,7 @@ describe("GanttView", () => {
         onImportExcel={vi.fn()}
         onExportExcel={vi.fn()}
         onRetry={vi.fn()}
+        onTaskClick={vi.fn()}
       />,
     );
 
@@ -89,6 +91,7 @@ describe("GanttView", () => {
         onImportExcel={vi.fn()}
         onExportExcel={vi.fn()}
         onRetry={vi.fn()}
+        onTaskClick={vi.fn()}
       />,
     );
 
@@ -108,5 +111,14 @@ describe("GanttView", () => {
     await user.upload(fileInput, file);
 
     expect(props.onImportExcel).toHaveBeenCalledWith(file);
+  });
+
+  it("calls onTaskClick when a task is selected in gantt", async () => {
+    const user = userEvent.setup();
+    const props = renderGanttView({ tasks: sampleTasks });
+
+    await user.click(screen.getByRole("button", { name: "Задача A" }));
+
+    expect(props.onTaskClick).toHaveBeenCalledWith(sampleTasks[0]);
   });
 });

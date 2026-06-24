@@ -14,6 +14,21 @@ export const ru = {
   columnTask: "Задача",
   columnStart: "Начало",
   columnDuration: "Дн.",
+  taskDetails: {
+    title: "Детали задачи",
+    close: "Закрыть",
+    name: "Название",
+    description: "Описание",
+    assignee: "Исполнитель",
+    duration: "Длительность",
+    startDate: "Дата начала",
+    endDate: "Дата окончания",
+    predecessors: "Предшественники",
+    notSpecified: "Не указано",
+    notAssigned: "Не указан",
+    dateNotCalculated: "Не рассчитана",
+    noPredecessors: "Нет",
+  },
   errors: {
     loadSeed: "Не удалось загрузить план",
     importExcel: "Не удалось импортировать Excel",
@@ -22,6 +37,21 @@ export const ru = {
     httpStatus: (status: number) => `Запрос завершился с ошибкой (код ${status})`,
   },
 } as const;
+
+export function formatDurationDays(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod100 >= 11 && mod100 <= 14) {
+    return `${count} дней`;
+  }
+  if (mod10 === 1) {
+    return `${count} день`;
+  }
+  if (mod10 >= 2 && mod10 <= 4) {
+    return `${count} дня`;
+  }
+  return `${count} дней`;
+}
 
 export function formatTaskCount(count: number): string {
   const mod10 = count % 10;

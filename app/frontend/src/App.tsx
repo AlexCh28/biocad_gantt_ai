@@ -8,12 +8,14 @@ import {
 } from "./api/planApi";
 import { ChatPanel } from "./components/ChatPanel/ChatPanel";
 import { GanttView } from "./components/GanttView/GanttView";
+import { TaskDetailsModal } from "./components/TaskDetailsModal/TaskDetailsModal";
 import { ru } from "./locales/ru";
 import type { TaskDto } from "./types/plan";
 import "./styles/app.css";
 
 function App() {
   const [tasks, setTasks] = useState<TaskDto[]>([]);
+  const [selectedTask, setSelectedTask] = useState<TaskDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,6 +80,14 @@ function App() {
     return response.assistant_message;
   };
 
+  const handleTaskClick = (task: TaskDto) => {
+    setSelectedTask(task);
+  };
+
+  const handleCloseTaskModal = () => {
+    setSelectedTask(null);
+  };
+
   return (
     <div className="app-layout">
       <main className="gantt-area">
@@ -89,6 +99,7 @@ function App() {
           onImportExcel={handleImportExcel}
           onExportExcel={handleExportExcel}
           onRetry={loadSeedPlan}
+          onTaskClick={handleTaskClick}
         />
       </main>
       <aside className="chat-area">
@@ -98,6 +109,12 @@ function App() {
           onSend={handleChatMessage}
         />
       </aside>
+      <TaskDetailsModal
+        task={selectedTask}
+        tasks={tasks}
+        isOpen={selectedTask !== null}
+        onClose={handleCloseTaskModal}
+      />
     </div>
   );
 }
