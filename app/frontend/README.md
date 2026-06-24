@@ -60,6 +60,27 @@ npm run dev
 
 - [@svar-ui/react-gantt](https://www.npmjs.com/package/@svar-ui/react-gantt) — компонент диаграммы Ганта
 
+## Тесты
+
+Стек: Vitest + Testing Library + jsdom.
+
+```bash
+npm run test            # watch mode
+npm run test:run        # однократный прогон (CI)
+npm run test:coverage   # прогон с отчётом о покрытии
+```
+
+Отчёт о покрытии выводится в терминал; HTML-версия сохраняется в `coverage/index.html`.
+
+Тестовые файлы:
+
+- `src/utils/ganttMapper.test.ts` — маппинг задач и связей
+- `src/locales/ru.test.ts` — русская плюрализация `formatTaskCount`
+- `src/api/planApi.test.ts` — HTTP-клиент plan API
+- `src/components/ChatPanel/ChatPanel.test.tsx` — UI чата
+- `src/components/GanttView/GanttView.test.tsx` — состояния Gantt и toolbar
+- `src/App.test.tsx` — интеграция seed/import/export/chat
+
 ## Следующие этапы
 
 - полноценный AI-чат через OpenRouter;

@@ -22,6 +22,20 @@ uv run uvicorn app.main:app --reload
 
 Health check: `GET http://localhost:8000/health`
 
+## Тесты
+
+```bash
+uv sync --group dev
+uv run pytest
+```
+
+Опционально покрытие:
+
+```bash
+uv add --group dev pytest-cov
+uv run pytest --cov=app --cov-report=term-missing
+```
+
 ## Plan API
 
 | Method | Path | Описание |
