@@ -82,4 +82,4 @@ def validate_agent_payload(action: AgentAction, payload: dict[str, Any]) -> Base
         return DependencyPayload.model_validate(payload)
     if action == "delete_task":
         return DeleteTaskPayload.model_validate(payload)
-    raise ValueError(f"Unknown action: {action}")
+    raise ValueError(f"ИИ вернул неизвестное действие: {action}.")

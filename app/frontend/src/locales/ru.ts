@@ -35,6 +35,7 @@ export const ru = {
     importExcel: "Не удалось импортировать Excel",
     exportExcel: "Не удалось экспортировать Excel",
     sendMessage: "Не удалось отправить сообщение",
+    network: "Не удалось связаться с сервером. Проверьте подключение к сети.",
     httpStatus: (status: number) => `Запрос завершился с ошибкой (код ${status})`,
   },
 } as const;

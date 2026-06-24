@@ -55,7 +55,7 @@ describe("planApi", () => {
       );
 
       await expect(fetchSeedPlan()).resolves.toEqual(plan);
-      expect(fetch).toHaveBeenCalledWith(`${API_BASE_URL}/api/plan/seed`);
+      expect(fetch).toHaveBeenCalledWith(`${API_BASE_URL}/api/plan/seed`, undefined);
     });
 
     it("throws detail string from error response", async () => {
@@ -68,6 +68,12 @@ describe("planApi", () => {
       );
 
       await expect(fetchSeedPlan()).rejects.toThrow("Некорректный план");
+    });
+
+    it("network failure throws localized message", async () => {
+      vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+
+      await expect(fetchSeedPlan()).rejects.toThrow(ru.errors.network);
     });
   });
 

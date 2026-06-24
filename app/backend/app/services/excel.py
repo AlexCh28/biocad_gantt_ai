@@ -36,8 +36,26 @@ def _parse_predecessor_names(value: object) -> list[str]:
     return [part.strip() for part in text.split(",") if part.strip()]
 
 
+def _is_cell_empty(value: object) -> bool:
+    if value is None:
+        return True
+    if isinstance(value, float) and pd.isna(value):
+        return True
+    return not str(value).strip()
+
+
+def _is_row_fully_empty(row: pd.Series, column_map: dict[str, object]) -> bool:
+    return all(_is_cell_empty(row[column_map[column]]) for column in REQUIRED_IMPORT_COLUMNS)
+
+
 def import_tasks_from_excel(file_bytes: bytes) -> list[Task]:
-    dataframe = pd.read_excel(BytesIO(file_bytes), engine="openpyxl")
+    try:
+        dataframe = pd.read_excel(BytesIO(file_bytes), engine="openpyxl")
+    except Exception as error:
+        raise ValueError(
+            "Не удалось прочитать файл Excel. Убедитесь, что это корректный .xlsx."
+        ) from error
+
     if dataframe.empty:
         raise ValueError("В файле Excel нет строк с задачами")
 
@@ -51,14 +69,22 @@ def import_tasks_from_excel(file_bytes: bytes) -> list[Task]:
         )
 
     raw_tasks: list[dict[str, object]] = []
+    seen_names: set[str] = set()
 
     for row_index, row in dataframe.iterrows():
+        if _is_row_fully_empty(row, column_map):
+            continue
+
         name_value = row[column_map["задача"]]
-        if name_value is None or (isinstance(name_value, float) and pd.isna(name_value)):
+        if _is_cell_empty(name_value):
             raise ValueError(f"Строка {row_index + 2}: название задачи не может быть пустым")
         name = str(name_value).strip()
-        if not name:
-            raise ValueError(f"Строка {row_index + 2}: название задачи не может быть пустым")
+        if name in seen_names:
+            raise ValueError(
+                f'В Excel найдено повторяющееся название задачи: "{name}". '
+                "Названия задач должны быть уникальными."
+            )
+        seen_names.add(name)
 
         duration_value = row[column_map["длительность"]]
         if duration_value is None or (
@@ -72,6 +98,8 @@ def import_tasks_from_excel(file_bytes: bytes) -> list[Task]:
                 f"Строка {row_index + 2}: длительность должна быть положительным числом"
             ) from error
         if duration <= 0:
+            raise ValueError(f"Строка {row_index + 2}: длительность должна быть положительным числом")
+        if isinstance(duration_value, (int, float)) and float(duration_value) != duration:
             raise ValueError(f"Строка {row_index + 2}: длительность должна быть положительным числом")
 
         description_value = row[column_map["описание"]]
@@ -101,6 +129,9 @@ def import_tasks_from_excel(file_bytes: bytes) -> list[Task]:
                 "predecessor_names": predecessor_names,
             }
         )
+
+    if not raw_tasks:
+        raise ValueError("В файле Excel нет строк с задачами")
 
     name_to_id = {task["name"]: f"task-{index}" for index, task in enumerate(raw_tasks, start=1)}
 

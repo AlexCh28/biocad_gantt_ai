@@ -8,20 +8,40 @@ Frontend на React + TypeScript + Vite для AI-native планировщик�
 - отображается базовая диаграмма Ганта (`@svar-ui/react-gantt`) и список задач;
 - по клику на задачу открывается модальное окно с деталями задачи;
 - кнопки **Upload Excel** и **Export Excel**;
-- AI-чат подключён к `/api/plan/chat` (OpenRouter + MCP-compatible tools);
+- AI-чат подключён к `/api/plan/chat` (OpenRouter + MCP-compatible tools).
+
+## Архитектура frontend
+
+```text
+App.tsx                    # state плана, handlers import/export/chat
+├── api/planApi.ts         # HTTP-клиент → backend /api/plan/*
+├── utils/ganttMapper.ts   # TaskDto → формат @svar-ui/react-gantt
+├── components/GanttView/  # диаграмма, toolbar, список задач
+├── components/TaskDetailsModal/
+└── components/ChatPanel/  # UI чата → sendChatMessage → /api/plan/chat
+```
+
+Общая архитектура приложения: [корневой README](../../README.md#архитектура-приложения).
+
+## Принятые решения
+
+- **Vite + React 19** — быстрая dev-сборка и HMR.
+- **Vitest + Testing Library** — unit и component-тесты без браузера.
+- **План только в React state** — без localStorage и без записи в БД; при refresh загружается seed.
+- **Прямые вызовы backend** — `VITE_API_BASE_URL` задаёт URL API (dev: `localhost:8000`, Docker build: build-arg в compose).
 
 ## Структура
 
-```
+```text
 src/
-├── App.tsx              # state плана, handlers import/export/chat
-├── api/planApi.ts       # HTTP-клиент plan API
-├── types/plan.ts        # TaskDto, PlanDto
-├── utils/ganttMapper.ts # маппинг TaskDto → формат @svar-ui/react-gantt
+├── App.tsx
+├── api/planApi.ts
+├── types/plan.ts
+├── utils/ganttMapper.ts
 ├── components/
-│   ├── GanttView/       # Gantt chart, toolbar, task list
-│   ├── TaskDetailsModal/ # modal with task details
-│   └── ChatPanel/       # chat UI
+│   ├── GanttView/
+│   ├── TaskDetailsModal/
+│   └── ChatPanel/
 └── styles/app.css
 ```
 
@@ -34,13 +54,23 @@ npm install
 
 ## Локальный запуск
 
-Backend должен быть доступен на `http://localhost:8000` (см. `app/backend/README.md`).
+Backend должен быть доступен на `http://localhost:8000` (см. [`app/backend/README.md`](../backend/README.md)).
 
 ```bash
 npm run dev
 ```
 
 Откройте http://localhost:5173
+
+Альтернатива из корня репозитория: `./scripts/dev/frontend/up.sh`
+
+## Сборка для Docker
+
+```bash
+npm run build
+```
+
+В [docker-compose.yaml](../../docker-compose.yaml) frontend собирается с build-arg `VITE_API_BASE_URL` (по умолчанию `http://localhost:8000`). Nginx отдаёт статику на порту 8080.
 
 ## Окружение
 
@@ -83,8 +113,10 @@ npm run test:coverage   # прогон с отчётом о покрытии
 - `src/components/GanttView/GanttView.test.tsx` — состояния Gantt и toolbar
 - `src/App.test.tsx` — интеграция seed/import/export/chat
 
-## Следующие этапы
+## ИИ при разработке
 
-- улучшенный Gantt UI (drag-and-drop, inline edit);
-- история чата и undo/redo;
-- см. [`docs/ROADMAP_TO_PRODUCTION.md`](../../docs/ROADMAP_TO_PRODUCTION.md).
+При создании frontend использовались Cursor (код, отладка) и ChatGPT (консультации, промпты). Подробнее: [корневой README](../../README.md#использование-ии-ассистентов-при-разработке).
+
+## Дальнейшее развитие
+
+См. [`docs/ROADMAP_TO_PRODUCTION.md`](../../docs/ROADMAP_TO_PRODUCTION.md).

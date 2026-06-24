@@ -100,6 +100,50 @@ def test_recalculate_plan_invalid_duration_returns_422(client: TestClient) -> No
     assert response.status_code == 422
 
 
+def test_recalculate_plan_duplicate_id_returns_400(client: TestClient) -> None:
+    response = client.post(
+        "/api/plan/recalculate",
+        json={
+            "tasks": [
+                {
+                    "id": "task-1",
+                    "name": "Задача A",
+                    "duration": 1,
+                    "predecessors": [],
+                },
+                {
+                    "id": "task-1",
+                    "name": "Задача B",
+                    "duration": 2,
+                    "predecessors": [],
+                },
+            ]
+        },
+    )
+
+    assert response.status_code == 400
+    assert "Дублирующийся" in response.json()["detail"]
+
+
+def test_recalculate_plan_unknown_predecessor_returns_400(client: TestClient) -> None:
+    response = client.post(
+        "/api/plan/recalculate",
+        json={
+            "tasks": [
+                {
+                    "id": "task-1",
+                    "name": "Задача",
+                    "duration": 1,
+                    "predecessors": ["task-99"],
+                }
+            ]
+        },
+    )
+
+    assert response.status_code == 400
+    assert "неизвестного предшественника" in response.json()["detail"]
+
+
 def test_import_excel_success(client: TestClient, sample_plan_xlsx: bytes) -> None:
     response = client.post(
         "/api/plan/import-excel",
@@ -146,6 +190,55 @@ def test_import_excel_empty_sheet_returns_400(client: TestClient) -> None:
 
     assert response.status_code == 400
     assert "нет строк с задачами" in response.json()["detail"]
+
+
+def test_import_excel_duplicate_name_returns_400(client: TestClient) -> None:
+    response = client.post(
+        "/api/plan/import-excel",
+        files={
+            "file": (
+                "duplicate.xlsx",
+                build_xlsx(
+                    [
+                        {
+                            "задача": "Backend API",
+                            "описание": "",
+                            "исполнитель": "",
+                            "длительность": 1,
+                            "предшественники": "",
+                        },
+                        {
+                            "задача": "Backend API",
+                            "описание": "",
+                            "исполнитель": "",
+                            "длительность": 2,
+                            "предшественники": "",
+                        },
+                    ]
+                ),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 400
+    assert "повторяющееся название задачи" in response.json()["detail"]
+
+
+def test_import_excel_corrupt_file_returns_400(client: TestClient) -> None:
+    response = client.post(
+        "/api/plan/import-excel",
+        files={
+            "file": (
+                "corrupt.xlsx",
+                b"not an excel file",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+
+    assert response.status_code == 400
+    assert "Не удалось прочитать файл Excel" in response.json()["detail"]
 
 
 def test_export_excel_success(client: TestClient) -> None:
@@ -223,7 +316,7 @@ def test_chat_endpoint(client: TestClient) -> None:
     assert payload["tasks"][0]["assignee"] == "Иван"
 
 
-def test_chat_without_openrouter_key_returns_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_chat_without_openrouter_key_returns_500(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.core import config
 
     monkeypatch.setattr(config.settings, "openrouter_api_key", "")
@@ -241,8 +334,8 @@ def test_chat_without_openrouter_key_returns_503(client: TestClient, monkeypatch
         json={"message": "Измени план", "tasks": tasks},
     )
 
-    assert response.status_code == 503
-    assert "not configured" in response.json()["detail"].lower()
+    assert response.status_code == 500
+    assert response.json()["detail"] == "OpenRouter API key is not configured."
 
 
 def test_chat_value_error_returns_400(client: TestClient) -> None:
@@ -250,7 +343,7 @@ def test_chat_value_error_returns_400(client: TestClient) -> None:
 
     with patch(
         "app.api.routes.plan.handle_chat_message",
-        new=AsyncMock(side_effect=ValueError("LLM вернул невалидный JSON")),
+        new=AsyncMock(side_effect=ValueError("Не удалось разобрать ответ ИИ. Попробуйте переформулировать команду.")),
     ):
         response = client.post(
             "/api/plan/chat",
@@ -258,7 +351,7 @@ def test_chat_value_error_returns_400(client: TestClient) -> None:
         )
 
     assert response.status_code == 400
-    assert "невалидный JSON" in response.json()["detail"]
+    assert "Не удалось разобрать ответ ИИ" in response.json()["detail"]
 
 
 def test_chat_openrouter_error_returns_502(client: TestClient) -> None:
@@ -274,4 +367,42 @@ def test_chat_openrouter_error_returns_502(client: TestClient) -> None:
         )
 
     assert response.status_code == 502
-    assert "OpenRouter request failed" in response.json()["detail"]
+    assert response.json()["detail"] == "Ошибка при обращении к LLM-провайдеру."
+
+
+def test_chat_delete_task_with_dependents_returns_400(client: TestClient) -> None:
+    tasks = [
+        {"id": "task-1", "name": "Задача 1", "duration": 2, "predecessors": []},
+        {
+            "id": "task-2",
+            "name": "Задача 2",
+            "duration": 3,
+            "predecessors": ["task-1"],
+            "start_date": "2026-01-06",
+            "end_date": "2026-01-09",
+        },
+        {
+            "id": "task-3",
+            "name": "Задача 3",
+            "duration": 1,
+            "predecessors": ["task-2"],
+            "start_date": "2026-01-09",
+            "end_date": "2026-01-10",
+        },
+    ]
+
+    with patch(
+        "app.api.routes.plan.handle_chat_message",
+        new=AsyncMock(
+            side_effect=ValueError(
+                'Нельзя удалить задачу "Задача 2", потому что от неё зависят другие задачи: Задача 3.'
+            )
+        ),
+    ):
+        response = client.post(
+            "/api/plan/chat",
+            json={"message": "Удали задачу 2", "tasks": tasks},
+        )
+
+    assert response.status_code == 400
+    assert "Нельзя удалить задачу" in response.json()["detail"]

@@ -32,8 +32,40 @@ biocad-gantt-ai/
     │   ├── db/           # PostgreSQL
     │   ├── backend/      # Backend (FastAPI)
     │   └── frontend/     # Frontend (Vite)
-    └── prod/             # Продакшен-скрипты (заглушки)
+    └── prod/             # Legacy-обёртки; канонический деплой — docker compose
 ```
+
+## Архитектура приложения
+
+```mermaid
+flowchart LR
+  Browser["React frontend"] -->|"REST /api/plan/*"| FastAPI
+  FastAPI --> Schedule["schedule.py"]
+  FastAPI --> Excel["excel.py"]
+  FastAPI --> Agent["agent.py"]
+  Agent --> OpenRouter["OpenRouter API"]
+  Agent --> Tools["mcp_server/tools.py\nin-process"]
+  Tools --> Schedule
+  FastAPI -.->|"настроен, не используется"| PostgreSQL
+```
+
+- **Frontend** — React-приложение; план и история чата хранятся в state компонентов.
+- **Backend** — stateless Plan API: план передаётся в теле каждого запроса.
+- **Agent** — OpenRouter возвращает JSON-action; backend применяет его через in-process MCP-compatible tools и пересчитывает даты.
+- **PostgreSQL** — поднят в Docker Compose, Alembic настроен; plan endpoints пока не пишут в БД.
+
+Подробнее: [`app/backend/README.md`](app/backend/README.md), [`app/frontend/README.md`](app/frontend/README.md).
+
+## Принятые архитектурные решения
+
+| Решение | Почему |
+|---------|--------|
+| Stateless plan API — план в каждом запросе | MVP: один пользователь, один план в сессии браузера |
+| MCP-compatible tools in-process, не отдельный MCP server | Быстрее MVP; [`server.py`](app/backend/app/mcp_server/server.py) — заготовка |
+| OpenRouter как LLM-провайдер | Единый API, выбор модели через env |
+| PostgreSQL в compose, но без ORM-моделей плана | Подготовка к персистентности; Alembic настроен |
+| Деплой через `docker compose` из корня | Единый способ для internal/demo MVP |
+| Unit-тесты offline (pytest-socket, mock LLM) | CI без трат токенов OpenRouter |
 
 ## Архитектура окружения
 
@@ -109,6 +141,29 @@ npm install
 npm run dev
 ```
 
+## Тесты
+
+```bash
+# Backend (из app/backend)
+uv sync --group dev && uv run pytest
+
+# Frontend (из app/frontend)
+npm install && npm run test:run
+```
+
+- Backend CI: [`.github/workflows/backend-tests.yml`](.github/workflows/backend-tests.yml) (порог покрытия 85%).
+- Frontend CI пока только локально (`npm run test:run`).
+- LLM integration-тесты — вручную, с реальным API key: [`app/backend/tests/integration/llm/README.md`](app/backend/tests/integration/llm/README.md).
+
+Подробнее: [`app/backend/README.md`](app/backend/README.md#тесты), [`app/frontend/README.md`](app/frontend/README.md#тесты).
+
+## Использование ИИ-ассистентов при разработке
+
+При создании проекта использовались ИИ-ассистенты как инструменты разработки (не путать с runtime-чатом приложения через OpenRouter):
+
+- **Cursor** — генерация плана реализации, написание кода, отладка.
+- **ChatGPT** — консультации по подходам, общий план реализации, составление промптов для Cursor.
+
 ## Реализованный этап: модель плана и API
 
 На текущем этапе реализованы:
@@ -117,7 +172,7 @@ npm run dev
 - seed-данные и расчёт дат расписания;
 - импорт и экспорт Excel;
 - plan API endpoints;
-- минимальный frontend: загрузка seed, Gantt, Excel I/O, chat-заглушка.
+- минимальный frontend: загрузка seed, Gantt, Excel I/O, AI-чат подключён к backend.
 
 ### Модель задачи
 
@@ -217,13 +272,101 @@ curl -X POST http://localhost:8000/api/plan/chat \
   -d '{"message":"Поменяй исполнителя задачи \"Разработка backend API\" на Иван","tasks":[...]}'
 ```
 
-Без `OPENROUTER_API_KEY` endpoint вернёт `503`.
+Без `OPENROUTER_API_KEY` endpoint вернёт `500`.
+
+## Validation and errors
+
+Backend возвращает ошибки в формате FastAPI `{"detail": "..."}`. Frontend показывает текст `detail` пользователю.
+
+### Excel
+
+- отсутствующие обязательные колонки;
+- пустое название задачи;
+- некорректная длительность (пустая, не число, дробная, ≤ 0);
+- неизвестный предшественник;
+- повторяющиеся названия задач;
+- повреждённый или нечитаемый `.xlsx`.
+
+### План и зависимости
+
+- пустой `id` или `name`;
+- `duration <= 0`;
+- дублирующиеся `id`;
+- ссылка на несуществующего предшественника;
+- циклические зависимости.
+
+### AI-чат
+
+- невалидный JSON от LLM;
+- некорректная команда от ИИ;
+- неизвестное действие;
+- задача или предшественник не найдены;
+- попытка удалить задачу, от которой зависят другие;
+- отсутствие OpenRouter API key (`500`);
+- ошибка LLM-провайдера (`502`).
+
+Неожиданные ошибки сервера возвращают `500` с сообщением «Внутренняя ошибка сервера.» без traceback.
+
+## Docker
+
+### Локальная разработка
+
+PostgreSQL:
+
+```bash
+./scripts/dev/db/up.sh
+```
+
+Backend локально:
+
+```bash
+cd app/backend
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+Frontend локально:
+
+```bash
+cd app/frontend
+npm install
+npm run dev
+```
+
+### Полный запуск через Docker (канонический деплой MVP)
+
+Чеклист перед деплоем:
+
+1. `cp local/db/.env.example local/db/.env`
+2. `cp app/backend/.env.example app/backend/.env` и указать `OPENROUTER_API_KEY`
+3. `docker compose -f docker-compose.yaml up --build -d`
+4. Проверить: http://localhost:8080, http://localhost:8000/health, http://localhost:8000/docs
+5. Smoke: seed → chat → export Excel
+
+```bash
+docker compose -f docker-compose.yaml up --build
+```
+
+После запуска:
+
+- frontend: http://localhost:8080
+- backend: http://localhost:8000
+- Swagger: http://localhost:8000/docs
+- PostgreSQL: localhost:5432
+
+Остановка:
+
+```bash
+docker compose -f docker-compose.yaml down
+```
+
+Данные PostgreSQL сохраняются в `local/db/data/`.
 
 ## Примечания
 
 - **Диаграмма Ганта** использует `@svar-ui/react-gantt` с базовой отрисовкой seed/import-плана.
 - **PostgreSQL** для dev запускается через Docker Compose; plan endpoints пока не используют БД.
-- **Продакшен**-скрипты в `scripts/prod/` — заглушки; полный Docker-деплой будет позже.
+- **Деплой MVP** — `docker compose -f docker-compose.yaml up --build` из корня; `scripts/prod/` — legacy-обёртки над compose.
 
 ## Дорожная карта (следующие этапы)
 
@@ -235,6 +378,6 @@ curl -X POST http://localhost:8000/api/plan/chat \
 - [x] MCP-compatible tools для работы с планом
 - [x] Интеграция с OpenRouter LLM
 - [ ] Персистентность PostgreSQL (модели + миграции)
-- [ ] Продакшен-деплой (Docker: postgres + backend + frontend)
+- [x] Продакшен-деплой (Docker: postgres + backend + frontend)
 
 Подробнее: [`docs/ROADMAP_TO_PRODUCTION.md`](docs/ROADMAP_TO_PRODUCTION.md)

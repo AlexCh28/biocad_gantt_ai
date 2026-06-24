@@ -1,6 +1,8 @@
 import json
 import re
 
+from pydantic import ValidationError
+
 from app.core.config import settings
 from app.llm.openrouter import OpenRouterClient
 from app.mcp_server.tools import apply_agent_command
@@ -44,6 +46,9 @@ assistant_message должен быть на русском языке.
 - noop: {}
 """
 
+INVALID_JSON_MESSAGE = "Не удалось разобрать ответ ИИ. Попробуйте переформулировать команду."
+INVALID_COMMAND_MESSAGE = "Некорректная команда от ИИ."
+
 
 def _get_client() -> OpenRouterClient:
     global _client
@@ -61,11 +66,22 @@ def extract_json_object(text: str) -> dict:
     try:
         payload = json.loads(stripped)
     except json.JSONDecodeError as error:
-        raise ValueError("LLM вернул невалидный JSON") from error
+        raise ValueError(INVALID_JSON_MESSAGE) from error
 
     if not isinstance(payload, dict):
-        raise ValueError("LLM вернул невалидный JSON")
+        raise ValueError(INVALID_JSON_MESSAGE)
     return payload
+
+
+def _parse_agent_command(raw_command: dict) -> AgentCommand:
+    try:
+        return AgentCommand.model_validate(raw_command)
+    except ValidationError as error:
+        first_error = error.errors()[0] if error.errors() else None
+        if first_error:
+            message = first_error.get("msg", INVALID_COMMAND_MESSAGE)
+            raise ValueError(str(message)) from error
+        raise ValueError(INVALID_COMMAND_MESSAGE) from error
 
 
 def build_user_message(message: str, tasks: list[Task]) -> str:
@@ -93,7 +109,7 @@ async def handle_chat_message(message: str, tasks: list[Task]) -> ChatResponse:
     )
 
     raw_command = extract_json_object(response_text)
-    command = AgentCommand.model_validate(raw_command)
+    command = _parse_agent_command(raw_command)
     validate_agent_payload(command.action, command.payload)
 
     updated_tasks = apply_agent_command(tasks, command)

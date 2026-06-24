@@ -97,11 +97,15 @@ def test_remove_dependency(base_tasks: list[Task]) -> None:
 
 
 def test_delete_task(base_tasks: list[Task]) -> None:
-    result = delete_task(base_tasks, {"task_id": "task-2"})
+    result = delete_task(base_tasks, {"task_id": "task-3"})
 
     assert len(result) == 2
-    assert all(task.id != "task-2" for task in result)
-    assert all("task-2" not in task.predecessors for task in result)
+    assert all(task.id != "task-3" for task in result)
+
+
+def test_delete_task_with_dependents_raises(base_tasks: list[Task]) -> None:
+    with pytest.raises(ValueError, match="Нельзя удалить задачу"):
+        delete_task(base_tasks, {"task_id": "task-2"})
 
 
 def test_move_task(base_tasks: list[Task]) -> None:
@@ -114,12 +118,12 @@ def test_move_task(base_tasks: list[Task]) -> None:
 
 
 def test_unknown_task_raises(base_tasks: list[Task]) -> None:
-    with pytest.raises(ValueError, match="Task not found: task-999"):
+    with pytest.raises(ValueError, match="Не нашёл задачу"):
         change_assignee(base_tasks, {"task_id": "task-999", "assignee": "Иван"})
 
 
 def test_unknown_predecessor_raises(base_tasks: list[Task]) -> None:
-    with pytest.raises(ValueError, match="Predecessor not found: task-999"):
+    with pytest.raises(ValueError, match="Не нашёл задачу-предшественника"):
         add_task(
             base_tasks,
             {
@@ -189,7 +193,7 @@ def test_add_dependency_idempotent(base_tasks: list[Task]) -> None:
 
 
 def test_remove_dependency_missing_predecessor(base_tasks: list[Task]) -> None:
-    with pytest.raises(ValueError, match="Predecessor not found: task-3"):
+    with pytest.raises(ValueError, match="Не нашёл задачу-предшественника"):
         remove_dependency(base_tasks, {"task_id": "task-2", "predecessor_id": "task-3"})
 
 

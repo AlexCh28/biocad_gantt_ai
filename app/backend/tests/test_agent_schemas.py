@@ -80,5 +80,5 @@ def test_validate_agent_payload_invalid_duration() -> None:
 
 
 def test_validate_agent_payload_unknown_action() -> None:
-    with pytest.raises(ValueError, match="Unknown action"):
+    with pytest.raises(ValueError, match="ИИ вернул неизвестное действие"):
         validate_agent_payload(cast(AgentAction, "unknown_action"), {})

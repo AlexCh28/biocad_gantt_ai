@@ -26,12 +26,12 @@ def test_extract_json_object_markdown_fence() -> None:
 
 
 def test_extract_json_object_invalid_json() -> None:
-    with pytest.raises(ValueError, match="невалидный JSON"):
+    with pytest.raises(ValueError, match="Не удалось разобрать ответ ИИ"):
         extract_json_object("not json")
 
 
 def test_extract_json_object_non_object() -> None:
-    with pytest.raises(ValueError, match="невалидный JSON"):
+    with pytest.raises(ValueError, match="Не удалось разобрать ответ ИИ"):
         extract_json_object("[1, 2, 3]")
 
 
@@ -81,5 +81,51 @@ async def test_handle_chat_message_invalid_llm_json(monkeypatch: pytest.MonkeyPa
         lambda: SimpleNamespace(create_chat_completion=fake_completion),
     )
 
-    with pytest.raises(ValueError, match="невалидный JSON"):
+    with pytest.raises(ValueError, match="Не удалось разобрать ответ ИИ"):
         await handle_chat_message("test", tasks)
+
+
+@pytest.mark.asyncio
+async def test_handle_chat_message_invalid_agent_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    tasks = [make_task("task-1", "Задача", 1)]
+
+    async def fake_completion(messages, response_format=None):
+        return json.dumps(
+            {
+                "action": "change_duration",
+                "payload": {"task_id": "task-1", "duration": 0},
+                "assistant_message": "Готово.",
+            },
+            ensure_ascii=False,
+        )
+
+    monkeypatch.setattr(
+        "app.services.agent._get_client",
+        lambda: SimpleNamespace(create_chat_completion=fake_completion),
+    )
+
+    with pytest.raises(ValueError):
+        await handle_chat_message("test", tasks)
+
+
+@pytest.mark.asyncio
+async def test_handle_chat_message_task_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    tasks = [make_task("task-1", "Задача", 1)]
+
+    async def fake_completion(messages, response_format=None):
+        return json.dumps(
+            {
+                "action": "delete_task",
+                "payload": {"task_id": "task-99"},
+                "assistant_message": "Удалено.",
+            },
+            ensure_ascii=False,
+        )
+
+    monkeypatch.setattr(
+        "app.services.agent._get_client",
+        lambda: SimpleNamespace(create_chat_completion=fake_completion),
+    )
+
+    with pytest.raises(ValueError, match="Не нашёл задачу"):
+        await handle_chat_message("Удали задачу", tasks)

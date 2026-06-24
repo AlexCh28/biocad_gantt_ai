@@ -30,18 +30,32 @@ def _next_task_id(tasks: list[Task]) -> str:
     return f"task-{max_number + 1}"
 
 
+def _task_label(tasks: list[Task], task_id: str) -> str:
+    for task in tasks:
+        if task.id == task_id:
+            return task.name
+    return task_id
+
+
 def _find_task_index(tasks: list[Task], task_id: str) -> int:
     for index, task in enumerate(tasks):
         if task.id == task_id:
             return index
-    raise ValueError(f"Task not found: {task_id}")
+    label = _task_label(tasks, task_id)
+    raise ValueError(
+        f'Не нашёл задачу "{label}". Проверьте название или выберите задачу из списка.'
+    )
 
 
 def _validate_predecessors(tasks: list[Task], predecessor_ids: list[str]) -> None:
     task_ids = {task.id for task in tasks}
     for predecessor_id in predecessor_ids:
         if predecessor_id not in task_ids:
-            raise ValueError(f"Predecessor not found: {predecessor_id}")
+            label = _task_label(tasks, predecessor_id)
+            raise ValueError(
+                f'Не нашёл задачу-предшественника "{label}". '
+                "Проверьте название или выберите задачу из списка."
+            )
 
 
 def recalculate_plan(
@@ -101,20 +115,17 @@ def update_task(tasks: list[Task], payload: UpdateTaskPayload | dict) -> list[Ta
 
 def delete_task(tasks: list[Task], payload: DeleteTaskPayload | dict) -> list[Task]:
     data = DeleteTaskPayload.model_validate(payload)
-    _find_task_index(tasks, data.task_id)
-    updated = [
-        task.model_copy(
-            update={
-                "predecessors": [
-                    predecessor_id
-                    for predecessor_id in task.predecessors
-                    if predecessor_id != data.task_id
-                ]
-            }
+    index = _find_task_index(tasks, data.task_id)
+    task_to_delete = tasks[index]
+    dependents = [task for task in tasks if data.task_id in task.predecessors]
+    if dependents:
+        dependent_names = ", ".join(task.name for task in dependents)
+        raise ValueError(
+            f'Нельзя удалить задачу "{task_to_delete.name}", '
+            f"потому что от неё зависят другие задачи: {dependent_names}."
         )
-        for task in tasks
-        if task.id != data.task_id
-    ]
+
+    updated = [task for task in tasks if task.id != data.task_id]
     return _recalculate_after_change(tasks, updated)
 
 
@@ -166,7 +177,11 @@ def remove_dependency(tasks: list[Task], payload: DependencyPayload | dict) -> l
     index = _find_task_index(updated, data.task_id)
     task = updated[index]
     if data.predecessor_id not in task.predecessors:
-        raise ValueError(f"Predecessor not found: {data.predecessor_id}")
+        label = _task_label(updated, data.predecessor_id)
+        raise ValueError(
+            f'Не нашёл задачу-предшественника "{label}". '
+            "Проверьте название или выберите задачу из списка."
+        )
     updated[index] = task.model_copy(
         update={
             "predecessors": [
@@ -201,4 +216,4 @@ def apply_agent_command(tasks: list[Task], command: AgentCommand) -> list[Task]:
     if command.action == "remove_dependency":
         return remove_dependency(tasks, command.payload)
 
-    raise ValueError(f"Unknown action: {command.action}")
+    raise ValueError(f"ИИ вернул неизвестное действие: {command.action}.")

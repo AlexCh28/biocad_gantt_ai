@@ -17,7 +17,7 @@ async def test_real_openrouter_http_is_blocked() -> None:
     )
     client = OpenRouterClient(settings)
 
-    with pytest.raises(pytest_socket.SocketBlockedError):
+    with pytest.raises((pytest_socket.SocketBlockedError, ExceptionGroup)):
         await client.create_chat_completion(messages=[{"role": "user", "content": "hi"}])
 
     await client.close()

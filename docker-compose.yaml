@@ -13,3 +13,31 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  backend:
+    build:
+      context: ./app/backend
+      dockerfile: Dockerfile
+    container_name: biocad-gantt-backend
+    env_file:
+      - ./app/backend/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://biocad:biocad@postgres:5432/biocad_gantt
+      BACKEND_CORS_ORIGINS: http://localhost:5173,http://localhost:8080,http://localhost
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./app/frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+    container_name: biocad-gantt-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
