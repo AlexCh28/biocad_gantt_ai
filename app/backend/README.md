@@ -42,3 +42,65 @@ uv run alembic downgrade -1
 ## Окружение
 
 Backend читает конфигурацию из `app/backend/.env`. Доступные переменные — в `.env.example`.
+
+## Структура проекта
+
+```
+app/backend/
+├── pyproject.toml, uv.lock, .python-version
+├── .env.example, .env (локально)
+├── alembic.ini, alembic/
+└── app/  (код FastAPI)
+```
+
+### Корень `app/backend/`
+
+| Файл | Назначение | Git |
+|------|------------|-----|
+| `pyproject.toml` | Манифест проекта и зависимости (FastAPI, SQLAlchemy, Alembic и др.) | отслеживается |
+| `uv.lock` | Lock-файл uv: точные версии зависимостей | отслеживается |
+| `.python-version` | Версия Python для uv/pyenv (3.12) | отслеживается |
+| `README.md` | Документация backend | отслеживается |
+| `.env.example` | Шаблон переменных окружения без секретов | отслеживается (`!.env.example` в корневом `.gitignore`) |
+| `.env` | Локальные секреты и настройки (копируется из `.env.example`) | игнорируется |
+| `.gitignore` | Правила игнорирования для backend | отслеживается |
+| `alembic.ini` | Конфиг Alembic: путь к скриптам, логирование | отслеживается |
+
+### `app/` — код приложения
+
+| Файл | Назначение | Git |
+|------|------------|-----|
+| `app/main.py` | Точка входа FastAPI: CORS, подключение роутеров | отслеживается |
+| `app/core/config.py` | Настройки из `.env` через Pydantic Settings | отслеживается |
+| `app/api/routes/health.py` | Роут `GET /health` | отслеживается |
+| `app/db/models.py` | Базовый класс SQLAlchemy `Base` | отслеживается |
+| `app/db/session.py` | Async engine, фабрика сессий, dependency `get_db()` | отслеживается |
+| `app/llm/openrouter.py` | HTTP-клиент OpenRouter (заготовка) | отслеживается |
+| `app/mcp_server/server.py` | MCP-сервер для инструментов плана (заготовка) | отслеживается |
+| `app/services/` | Пакет для будущей бизнес-логики | отслеживается |
+| `__init__.py` в пакетах | Маркеры Python-пакетов (`app`, `api`, `core`, `db`, `llm`, `mcp_server`, `services`, `routes`) | отслеживаются |
+
+### `alembic/` — миграции БД
+
+| Файл | Назначение | Git |
+|------|------------|-----|
+| `alembic/env.py` | Async-окружение миграций; URL БД из `settings` | отслеживается |
+| `alembic/script.py.mako` | Mako-шаблон для генерации новых миграций | отслеживается |
+| `alembic/versions/.gitkeep` | Placeholder, чтобы Git хранил пустую папку `versions/` | отслеживается |
+| `alembic/versions/*.py` | Файлы миграций (пока нет) | отслеживаются при создании |
+
+### Игнорируемые файлы
+
+Следующие пути **не попадают в репозиторий** — правила заданы в [`.gitignore`](.gitignore) backend и дополняются корневым [`.gitignore`](../../.gitignore):
+
+| Паттерн | Почему игнорируется |
+|---------|---------------------|
+| `.env` | Секреты и локальная конфигурация |
+| `.venv/` | Виртуальное окружение, создаётся командой `uv sync` |
+| `__pycache__/`, `*.pyc` | Кэш байткода Python |
+| `.pytest_cache/`, `.ruff_cache/`, `.mypy_cache/` | Кэш тестов, линтера и type checker |
+| `.coverage`, `htmlcov/` | Отчёты покрытия тестами |
+| `dist/`, `build/`, `*.egg-info/` | Артефакты сборки пакета |
+| `.run/` | Конфиги запуска IDE (JetBrains) |
+
+Корневой `.gitignore` дополнительно игнорирует `.env.*` (кроме `.env.example`), а также общие `__pycache__/`, `.venv/` и другие артефакты на уровне всего репозитория.
