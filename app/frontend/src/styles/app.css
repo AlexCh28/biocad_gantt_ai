@@ -54,13 +54,146 @@ body {
   height: 100%;
 }
 
-.gantt-placeholder,
-.chat-placeholder {
-  flex: 1;
+.gantt-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.toolbar {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.toolbar-button {
+  border: 1px solid #ccc;
+  background: #fff;
+  border-radius: 6px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.toolbar-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.hidden-input {
+  display: none;
+}
+
+.gantt-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.status-message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  gap: 0.75rem;
   padding: 2rem;
   color: #666;
   text-align: center;
+}
+
+.status-message.error {
+  color: #b42318;
+}
+
+.gantt-chart {
+  flex: 1;
+  min-height: 400px;
+  overflow: auto;
+  --wx-gantt-task-color: #2563eb;
+  --wx-gantt-task-fill-color: #3b82f6;
+  --wx-gantt-link-color: #64748b;
+  --wx-gantt-link-color-hovered: #2563eb;
+  --wx-gantt-border-color: #e2e8f0;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.chat-empty {
+  margin: 0;
+  color: #666;
+  font-size: 0.9rem;
+}
+
+.chat-message {
+  max-width: 92%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.chat-message.user {
+  align-self: flex-end;
+  background: #e8f0fe;
+}
+
+.chat-message.assistant {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+}
+
+.chat-message.error {
+  align-self: stretch;
+  background: #fef3f2;
+  color: #b42318;
+  border: 1px solid #fecdca;
+}
+
+.chat-form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1rem;
+  border-top: 1px solid #e5e5e5;
+}
+
+.chat-form input {
+  flex: 1;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.9rem;
+}
+
+.chat-form button {
+  border: 1px solid #1a56db;
+  background: #1a56db;
+  color: #fff;
+  border-radius: 6px;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.chat-form button:disabled,
+.chat-form input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.chat-meta {
+  margin: 0;
+  padding: 0 1rem 0.75rem;
+  color: #666;
+  font-size: 0.8rem;
 }

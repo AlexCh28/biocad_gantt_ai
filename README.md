@@ -109,20 +109,84 @@ npm install
 npm run dev
 ```
 
+## Реализованный этап: модель плана и API
+
+На текущем этапе реализованы:
+
+- единая модель задачи (`Task`) на backend и frontend;
+- seed-данные и расчёт дат расписания;
+- импорт и экспорт Excel;
+- plan API endpoints;
+- минимальный frontend: загрузка seed, Gantt, Excel I/O, chat-заглушка.
+
+### Модель задачи
+
+| Поле | Тип | Описание |
+|------|-----|----------|
+| `id` | string | Уникальный идентификатор |
+| `name` | string | Название задачи |
+| `description` | string? | Описание |
+| `assignee` | string? | Исполнитель |
+| `duration` | int (>0) | Длительность в календарных днях |
+| `predecessors` | string[] | ID предшественников |
+| `start_date` | date? | Дата начала (после пересчёта) |
+| `end_date` | date? | Дата окончания, полуинтервал (исключительно) |
+
+### Excel-формат
+
+Импорт (`examples/sample_plan.xlsx`):
+
+| задача | описание | исполнитель | длительность | предшественники |
+|--------|----------|-------------|--------------|-----------------|
+
+Предшественники указываются по **названию задачи**, через запятую.
+
+Экспорт добавляет колонки `дата начала` и `дата окончания` в формате `YYYY-MM-DD`.
+
+### Backend endpoints
+
+| Method | Path | Описание |
+|--------|------|----------|
+| `GET` | `/health` | Health check |
+| `GET` | `/api/plan/seed` | Seed-план с пересчитанными датами |
+| `POST` | `/api/plan/recalculate` | Пересчёт дат |
+| `POST` | `/api/plan/import-excel` | Импорт `.xlsx` |
+| `POST` | `/api/plan/export-excel` | Экспорт `.xlsx` |
+| `POST` | `/api/plan/chat` | Chat-заглушка (план не меняется) |
+
+Swagger: http://localhost:8000/docs
+
+### Проверка API
+
+```bash
+cd app/backend
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8000/api/plan/seed
+curl -X POST http://localhost:8000/api/plan/import-excel \
+  -F "file=@examples/sample_plan.xlsx"
+```
+
+Пример Excel: [`examples/sample_plan.xlsx`](examples/sample_plan.xlsx)
+
 ## Примечания
 
-- **Интеграция с LLM** будет использовать [OpenRouter](https://openrouter.ai/) (`OPENROUTER_API_KEY` в `app/backend/.env`).
-- **Диаграмма Ганта** использует `@svar-ui/react-gantt` (на текущем этапе — заглушка).
-- **PostgreSQL** для dev запускается через Docker Compose; backend и frontend пока работают локально вне Docker.
+- **AI-чат** пока заглушка — реальный OpenRouter и MCP tools будут на следующем этапе.
+- **Диаграмма Ганта** использует `@svar-ui/react-gantt` с базовой отрисовкой seed/import-плана.
+- **PostgreSQL** для dev запускается через Docker Compose; plan endpoints пока не используют БД.
 - **Продакшен**-скрипты в `scripts/prod/` — заглушки; полный Docker-деплой будет позже.
 
 ## Дорожная карта (следующие этапы)
 
-- [ ] Тестовые/seed-данные для диаграммы Ганта
-- [ ] Отрисовка диаграммы Ганта с `@svar-ui/react-gantt`
-- [ ] Импорт Excel
-- [ ] Экспорт Excel
-- [ ] UI AI-чата и интеграция с backend
+- [x] Тестовые/seed-данные для диаграммы Ганта
+- [x] Базовая отрисовка диаграммы Ганта с `@svar-ui/react-gantt`
+- [x] Импорт Excel
+- [x] Экспорт Excel
+- [x] UI AI-чата и интеграция с backend (заглушка)
 - [ ] MCP-инструменты для работы с планом
 - [ ] Интеграция с OpenRouter LLM
 - [ ] Персистентность PostgreSQL (модели + миграции)

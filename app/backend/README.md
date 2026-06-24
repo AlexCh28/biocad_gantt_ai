@@ -22,6 +22,49 @@ uv run uvicorn app.main:app --reload
 
 Health check: `GET http://localhost:8000/health`
 
+## Plan API
+
+| Method | Path | Описание |
+|--------|------|----------|
+| `GET` | `/api/plan/seed` | Seed-план из `app/seed/tasks.json` с пересчитанными датами |
+| `POST` | `/api/plan/recalculate` | Пересчёт дат по задачам и `project_start_date` |
+| `POST` | `/api/plan/import-excel` | Импорт `.xlsx` (multipart `file`) |
+| `POST` | `/api/plan/export-excel` | Экспорт плана в `.xlsx` |
+| `POST` | `/api/plan/chat` | Chat-заглушка (план не меняется) |
+
+Swagger: http://localhost:8000/docs
+
+### Примеры
+
+```bash
+curl http://localhost:8000/api/plan/seed
+```
+
+```bash
+curl -X POST http://localhost:8000/api/plan/import-excel \
+  -F "file=@../../examples/sample_plan.xlsx"
+```
+
+```bash
+curl -X POST http://localhost:8000/api/plan/export-excel \
+  -H "Content-Type: application/json" \
+  -d '{"tasks":[]}' \
+  --output gantt-plan.xlsx
+```
+
+### Модель задачи
+
+Схемы: `app/schemas/plan.py` — `Task`, `Plan`, `RecalculatePlanRequest/Response`, `ChatRequest/Response`.
+
+### Сервисы
+
+- `app/services/schedule.py` — расчёт дат (топологическая сортировка, валидация зависимостей)
+- `app/services/excel.py` — импорт/экспорт Excel (`pandas` + `openpyxl`)
+
+### Seed-данные
+
+`app/seed/tasks.json` — тестовый план из 6 задач.
+
 ## Миграции базы данных
 
 Alembic настроен для async SQLAlchemy. Команды выполняйте из `app/backend`:
@@ -73,6 +116,11 @@ app/backend/
 | `app/main.py` | Точка входа FastAPI: CORS, подключение роутеров | отслеживается |
 | `app/core/config.py` | Настройки из `.env` через Pydantic Settings | отслеживается |
 | `app/api/routes/health.py` | Роут `GET /health` | отслеживается |
+| `app/api/routes/plan.py` | Plan API: seed, recalculate, import/export Excel, chat | отслеживается |
+| `app/schemas/plan.py` | Pydantic-модели плана и задач | отслеживается |
+| `app/seed/tasks.json` | Seed-данные для `/api/plan/seed` | отслеживается |
+| `app/services/schedule.py` | Расчёт дат расписания | отслеживается |
+| `app/services/excel.py` | Импорт/экспорт Excel | отслеживается |
 | `app/db/models.py` | Базовый класс SQLAlchemy `Base` | отслеживается |
 | `app/db/session.py` | Async engine, фабрика сессий, dependency `get_db()` | отслеживается |
 | `app/llm/openrouter.py` | HTTP-клиент OpenRouter (заготовка) | отслеживается |

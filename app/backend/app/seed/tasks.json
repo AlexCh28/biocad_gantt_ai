@@ -1,0 +1,50 @@
+[
+  {
+    "id": "task-1",
+    "name": "Анализ требований",
+    "description": "Собрать и описать требования к MVP AI-native Gantt planner",
+    "assignee": "Аналитик",
+    "duration": 2,
+    "predecessors": []
+  },
+  {
+    "id": "task-2",
+    "name": "Проектирование архитектуры",
+    "description": "Описать структуру frontend, backend, PostgreSQL, MCP и LLM-интеграции",
+    "assignee": "Fullstack developer",
+    "duration": 2,
+    "predecessors": ["task-1"]
+  },
+  {
+    "id": "task-3",
+    "name": "Разработка backend API",
+    "description": "FastAPI endpoints для seed, import, export и chat",
+    "assignee": "Backend developer",
+    "duration": 4,
+    "predecessors": ["task-2"]
+  },
+  {
+    "id": "task-4",
+    "name": "Разработка frontend",
+    "description": "React layout, Gantt view, Chat panel, загрузка и экспорт Excel",
+    "assignee": "Frontend developer",
+    "duration": 4,
+    "predecessors": ["task-2"]
+  },
+  {
+    "id": "task-5",
+    "name": "Интеграция AI-чата",
+    "description": "Подключить OpenRouter и подготовить MCP tools для изменения плана",
+    "assignee": "AI developer",
+    "duration": 3,
+    "predecessors": ["task-3", "task-4"]
+  },
+  {
+    "id": "task-6",
+    "name": "Тестирование и демо",
+    "description": "Проверить сценарий Excel → Gantt → Chat edit → Export",
+    "assignee": "QA engineer",
+    "duration": 2,
+    "predecessors": ["task-5"]
+  }
+]
