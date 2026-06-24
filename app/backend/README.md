@@ -24,17 +24,32 @@ Health check: `GET http://localhost:8000/health`
 
 ## Тесты
 
+Unit-тесты работают **offline**: реальный OpenRouter/LLM не вызывается, токены не тратятся.
+
+Защита на уровне инфраструктуры:
+
+- `pytest-socket` блокирует исходящие сетевые вызовы в обычном `pytest`
+- в `tests/conftest.py` задаётся фейковый `OPENROUTER_API_KEY` до импорта приложения
+- тесты с `@pytest.mark.llm_integration` пропускаются по умолчанию
+
 ```bash
 uv sync --group dev
 uv run pytest
 ```
 
-Опционально покрытие:
+Покрытие:
 
 ```bash
-uv add --group dev pytest-cov
 uv run pytest --cov=app --cov-report=term-missing
 ```
+
+LLM integration-тесты (только вручную, с реальным API key в `.env`):
+
+```bash
+uv run pytest --run-llm -m llm_integration
+```
+
+См. [`tests/integration/llm/README.md`](tests/integration/llm/README.md).
 
 ## Plan API
 
@@ -44,7 +59,7 @@ uv run pytest --cov=app --cov-report=term-missing
 | `POST` | `/api/plan/recalculate` | Пересчёт дат по задачам и `project_start_date` |
 | `POST` | `/api/plan/import-excel` | Импорт `.xlsx` (multipart `file`) |
 | `POST` | `/api/plan/export-excel` | Экспорт плана в `.xlsx` |
-| `POST` | `/api/plan/chat` | Chat-заглушка (план не меняется) |
+| `POST` | `/api/plan/chat` | AI-чат: OpenRouter + MCP-compatible tools |
 
 Swagger: http://localhost:8000/docs
 
@@ -66,14 +81,28 @@ curl -X POST http://localhost:8000/api/plan/export-excel \
   --output gantt-plan.xlsx
 ```
 
+```bash
+curl -s http://localhost:8000/api/plan/seed > /tmp/seed.json
+
+curl -X POST http://localhost:8000/api/plan/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Поменяй исполнителя задачи task-3 на Иван","tasks":[{"id":"task-1","name":"A","duration":1,"predecessors":[]}]}'
+```
+
+Требуется `OPENROUTER_API_KEY` в `.env`. Без ключа — `503`.
+
 ### Модель задачи
 
 Схемы: `app/schemas/plan.py` — `Task`, `Plan`, `RecalculatePlanRequest/Response`, `ChatRequest/Response`.
 
 ### Сервисы
 
-- `app/services/schedule.py` — расчёт дат (топологическая сортировка, валидация зависимостей)
+- `app/services/schedule.py` — расчёт дат (топологическая сортировка, валидация зависимостей, `start_offset_days`)
 - `app/services/excel.py` — импорт/экспорт Excel (`pandas` + `openpyxl`)
+- `app/services/agent.py` — AI-чат: prompt, OpenRouter, применение action
+- `app/mcp_server/tools.py` — MCP-compatible tools для изменения плана
+- `app/schemas/agent.py` — Pydantic-схемы AI-действий
+- `app/llm/openrouter.py` — HTTP-клиент OpenRouter
 
 ### Seed-данные
 
@@ -137,8 +166,11 @@ app/backend/
 | `app/services/excel.py` | Импорт/экспорт Excel | отслеживается |
 | `app/db/models.py` | Базовый класс SQLAlchemy `Base` | отслеживается |
 | `app/db/session.py` | Async engine, фабрика сессий, dependency `get_db()` | отслеживается |
-| `app/llm/openrouter.py` | HTTP-клиент OpenRouter (заготовка) | отслеживается |
-| `app/mcp_server/server.py` | MCP-сервер для инструментов плана (заготовка) | отслеживается |
+| `app/llm/openrouter.py` | HTTP-клиент OpenRouter | отслеживается |
+| `app/mcp_server/tools.py` | MCP-compatible tools для плана | отслеживается |
+| `app/mcp_server/server.py` | Заготовка полноценного MCP server | отслеживается |
+| `app/services/agent.py` | AI agent service (chat) | отслеживается |
+| `app/schemas/agent.py` | Схемы AI-действий | отслеживается |
 | `app/services/` | Пакет для будущей бизнес-логики | отслеживается |
 | `__init__.py` в пакетах | Маркеры Python-пакетов (`app`, `api`, `core`, `db`, `llm`, `mcp_server`, `services`, `routes`) | отслеживаются |
 

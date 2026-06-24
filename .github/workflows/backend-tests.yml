@@ -1,0 +1,28 @@
+name: Backend tests
+
+on:
+  push:
+    paths:
+      - "app/backend/**"
+      - ".github/workflows/backend-tests.yml"
+  pull_request:
+    paths:
+      - "app/backend/**"
+      - ".github/workflows/backend-tests.yml"
+
+env:
+  DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test
+  OPENROUTER_API_KEY: ""
+  OPENROUTER_MODEL: test/model
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --group dev
+      - run: uv run pytest --cov=app --cov-report=term-missing -q

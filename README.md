@@ -131,6 +131,7 @@ npm run dev
 | `predecessors` | string[] | ID предшественников |
 | `start_date` | date? | Дата начала (после пересчёта) |
 | `end_date` | date? | Дата окончания, полуинтервал (исключительно) |
+| `start_offset_days` | int | Смещение старта относительно базовой даты (default `0`) |
 
 ### Excel-формат
 
@@ -152,7 +153,7 @@ npm run dev
 | `POST` | `/api/plan/recalculate` | Пересчёт дат |
 | `POST` | `/api/plan/import-excel` | Импорт `.xlsx` |
 | `POST` | `/api/plan/export-excel` | Экспорт `.xlsx` |
-| `POST` | `/api/plan/chat` | Chat-заглушка (план не меняется) |
+| `POST` | `/api/plan/chat` | AI-чат: редактирование плана через OpenRouter |
 
 Swagger: http://localhost:8000/docs
 
@@ -173,9 +174,53 @@ curl -X POST http://localhost:8000/api/plan/import-excel \
 
 Пример Excel: [`examples/sample_plan.xlsx`](examples/sample_plan.xlsx)
 
+## AI chat
+
+Пользователь описывает изменения плана на естественном языке в правой панели чата. Frontend отправляет `POST /api/plan/chat` с текущими задачами; backend вызывает OpenRouter, получает структурированный JSON-action, применяет его через MCP-compatible internal tools и возвращает обновлённый план с пересчитанными датами.
+
+### Настройка OpenRouter
+
+Ключ и параметры читаются только из [`app/backend/.env`](app/backend/.env) (не коммитить):
+
+```env
+OPENROUTER_API_KEY=
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_MODEL=openrouter/auto
+OPENROUTER_APP_NAME=biocad-gantt-ai
+OPENROUTER_SITE_URL=http://localhost:5173
+```
+
+Скопируйте шаблон: `cp app/backend/.env.example app/backend/.env` и укажите свой ключ. Если `OPENROUTER_MODEL` пустой, используется `openrouter/auto`.
+
+### Поддерживаемые команды (через LLM)
+
+LLM выбирает одно действие: `add_task`, `update_task`, `move_task`, `change_assignee`, `change_duration`, `add_dependency`, `remove_dependency`, `delete_task`, `noop`.
+
+Примеры фраз:
+
+- «Добавь задачу "Тестирование" длительностью 3 дня после "Разработка frontend"»
+- «Поменяй исполнителя задачи "Импорт Excel" на Ивана»
+- «Перенеси задачу "Разработка backend" на 2 дня позже»
+- «Удали задачу "Старый этап"»
+
+Backend применяет action через [`app/backend/app/mcp_server/tools.py`](app/backend/app/mcp_server/tools.py). Полноценный отдельный MCP server process — в [roadmap](docs/ROADMAP_TO_PRODUCTION.md).
+
+### Проверка chat API
+
+```bash
+# Получить seed-план
+curl -s http://localhost:8000/api/plan/seed -o /tmp/seed.json
+
+# Отправить команду (подставьте tasks из seed.json)
+curl -X POST http://localhost:8000/api/plan/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Поменяй исполнителя задачи \"Разработка backend API\" на Иван","tasks":[...]}'
+```
+
+Без `OPENROUTER_API_KEY` endpoint вернёт `503`.
+
 ## Примечания
 
-- **AI-чат** пока заглушка — реальный OpenRouter и MCP tools будут на следующем этапе.
 - **Диаграмма Ганта** использует `@svar-ui/react-gantt` с базовой отрисовкой seed/import-плана.
 - **PostgreSQL** для dev запускается через Docker Compose; plan endpoints пока не используют БД.
 - **Продакшен**-скрипты в `scripts/prod/` — заглушки; полный Docker-деплой будет позже.
@@ -186,8 +231,10 @@ curl -X POST http://localhost:8000/api/plan/import-excel \
 - [x] Базовая отрисовка диаграммы Ганта с `@svar-ui/react-gantt`
 - [x] Импорт Excel
 - [x] Экспорт Excel
-- [x] UI AI-чата и интеграция с backend (заглушка)
-- [ ] MCP-инструменты для работы с планом
-- [ ] Интеграция с OpenRouter LLM
+- [x] UI AI-чата и интеграция с backend
+- [x] MCP-compatible tools для работы с планом
+- [x] Интеграция с OpenRouter LLM
 - [ ] Персистентность PostgreSQL (модели + миграции)
 - [ ] Продакшен-деплой (Docker: postgres + backend + frontend)
+
+Подробнее: [`docs/ROADMAP_TO_PRODUCTION.md`](docs/ROADMAP_TO_PRODUCTION.md)

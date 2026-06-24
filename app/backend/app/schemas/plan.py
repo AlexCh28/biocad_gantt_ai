@@ -10,6 +10,7 @@ class Task(BaseModel):
     assignee: str | None = None
     duration: int = Field(gt=0)
     predecessors: list[str] = Field(default_factory=list)
+    start_offset_days: int = 0
     start_date: date | None = None
     end_date: date | None = None
 

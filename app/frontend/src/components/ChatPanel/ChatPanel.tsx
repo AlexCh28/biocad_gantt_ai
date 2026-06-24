@@ -58,6 +58,13 @@ export function ChatPanel({ tasks, disabled = false, onSend }: ChatPanelProps) {
     }
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void handleSubmit(event);
+    }
+  };
+
   return (
     <section className="chat-panel">
       <header className="panel-header">
@@ -71,19 +78,21 @@ export function ChatPanel({ tasks, disabled = false, onSend }: ChatPanelProps) {
             {message.text}
           </div>
         ))}
+        {sending && <div className="chat-message assistant loading">{ru.sending}</div>}
         {error && <div className="chat-message error">{error}</div>}
       </div>
 
       <form className="chat-form" onSubmit={(event) => void handleSubmit(event)}>
-        <input
-          type="text"
+        <textarea
           value={input}
           placeholder={disabled ? ru.chatPlaceholderDisabled : ru.chatPlaceholder}
           disabled={disabled || sending}
+          rows={3}
           onChange={(event) => setInput(event.target.value)}
+          onKeyDown={handleKeyDown}
         />
         <button type="submit" disabled={disabled || sending || !input.trim()}>
-          {ru.send}
+          {sending ? ru.sending : ru.send}
         </button>
       </form>
       {tasks.length > 0 && <p className="chat-meta">{formatTaskCount(tasks.length)}</p>}

@@ -65,10 +65,11 @@ def recalculate_schedule(
                 scheduled[predecessor_id].end_date
                 for predecessor_id in task.predecessors
             ]
-            task_start = max(end for end in predecessor_ends if end is not None)
+            base_start = max(end for end in predecessor_ends if end is not None)
         else:
-            task_start = start_date
+            base_start = start_date
 
+        task_start = base_start + timedelta(days=task.start_offset_days)
         task_end = task_start + timedelta(days=task.duration)
         scheduled[task_id] = task.model_copy(
             update={"start_date": task_start, "end_date": task_end}
@@ -98,17 +99,18 @@ def is_schedule_consistent(tasks: list[Task]) -> bool:
             ]
             if any(end is None for end in predecessor_ends):
                 return False
-            if task.start_date != max(predecessor_ends):
+            base_start = max(predecessor_ends)
+            if task.start_date != base_start + timedelta(days=task.start_offset_days):
                 return False
         elif task.start_date is not None:
-            root_starts.add(task.start_date)
+            root_starts.add(task.start_date - timedelta(days=task.start_offset_days))
 
     return len(root_starts) <= 1
 
 
 def _infer_project_start_date(tasks: list[Task]) -> date | None:
     root_starts = [
-        task.start_date
+        task.start_date - timedelta(days=task.start_offset_days)
         for task in tasks
         if not task.predecessors and task.start_date is not None
     ]

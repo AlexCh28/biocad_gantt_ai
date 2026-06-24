@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
+from app.llm.openrouter import OpenRouterAPIError, OpenRouterNotConfiguredError
 from app.schemas.plan import (
     ChatRequest,
     ChatResponse,
@@ -12,13 +13,13 @@ from app.schemas.plan import (
     RecalculatePlanResponse,
     Task,
 )
+from app.services.agent import handle_chat_message
 from app.services.excel import export_tasks_to_excel, import_tasks_from_excel
 from app.services.schedule import ensure_scheduled_tasks, recalculate_schedule
 
 router = APIRouter(prefix="/api/plan", tags=["plan"])
 
 SEED_PATH = Path(__file__).resolve().parents[2] / "seed" / "tasks.json"
-CHAT_STUB_MESSAGE = "AI-чат пока не реализован. План не был изменён."
 
 
 def _load_seed_tasks() -> list[Task]:
@@ -82,7 +83,11 @@ async def export_excel(plan: Plan) -> Response:
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest) -> ChatResponse:
-    return ChatResponse(
-        assistant_message=CHAT_STUB_MESSAGE,
-        tasks=request.tasks,
-    )
+    try:
+        return await handle_chat_message(request.message, request.tasks)
+    except ValueError as error:
+        _handle_schedule_error(error)
+    except OpenRouterNotConfiguredError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except OpenRouterAPIError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error

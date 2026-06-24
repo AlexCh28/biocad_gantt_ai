@@ -77,6 +77,9 @@ function App() {
   const handleChatMessage = async (message: string) => {
     const response = await sendChatMessage(message, tasks);
     setTasks(response.tasks);
+    setSelectedTask((current) =>
+      current ? response.tasks.find((task) => task.id === current.id) ?? null : null,
+    );
     return response.assistant_message;
   };
 

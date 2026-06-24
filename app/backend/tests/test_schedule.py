@@ -226,3 +226,25 @@ def test_ensure_scheduled_tasks_uses_min_root_start_as_anchor() -> None:
     assert result[0].start_date == anchor
     assert result[1].start_date == anchor
     assert result[2].start_date == anchor + timedelta(days=2)
+
+
+def test_recalculate_schedule_with_offset(project_start: date) -> None:
+    tasks = [
+        make_task("task-1", "Root", 2, start_offset_days=2),
+        make_task("task-2", "Child", 3, predecessors=["task-1"], start_offset_days=1),
+    ]
+
+    result = recalculate_schedule(tasks, project_start)
+
+    assert result[0].start_date == project_start + timedelta(days=2)
+    assert result[0].end_date == project_start + timedelta(days=4)
+    assert result[1].start_date == result[0].end_date + timedelta(days=1)
+    assert result[1].end_date == result[1].start_date + timedelta(days=3)
+
+
+def test_is_schedule_consistent_false_when_predecessor_end_missing() -> None:
+    tasks = [
+        make_task("task-1", "A", 2, start_date=date(2026, 1, 6), end_date=date(2026, 1, 8)),
+        make_task("task-2", "B", 1, predecessors=["task-1"]),
+    ]
+    assert is_schedule_consistent(tasks) is False

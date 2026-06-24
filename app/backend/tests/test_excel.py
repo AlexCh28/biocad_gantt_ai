@@ -6,6 +6,7 @@ import pytest
 
 from app.services.excel import (
     EXPORT_COLUMNS,
+    _parse_predecessor_names,
     import_tasks_from_excel,
     export_tasks_to_excel,
 )
@@ -189,3 +190,28 @@ def test_export_import_round_trip(project_start: date) -> None:
     assert [task.predecessors for task in imported] == [
         task.predecessors for task in original
     ]
+
+
+def test_parse_predecessor_names_empty_and_whitespace() -> None:
+    assert _parse_predecessor_names(None) == []
+    assert _parse_predecessor_names("") == []
+    assert _parse_predecessor_names("   ") == []
+
+
+def test_import_tasks_from_excel_nan_task_name() -> None:
+    import math
+
+    file_bytes = build_xlsx(
+        [
+            {
+                "задача": math.nan,
+                "описание": "",
+                "исполнитель": "",
+                "длительность": 1,
+                "предшественники": "",
+            }
+        ]
+    )
+
+    with pytest.raises(ValueError, match="название задачи не может быть пустым"):
+        import_tasks_from_excel(file_bytes)

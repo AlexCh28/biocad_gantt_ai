@@ -5,6 +5,7 @@ export type TaskDto = {
   assignee?: string | null;
   duration: number;
   predecessors: string[];
+  start_offset_days?: number;
   start_date?: string | null;
   end_date?: string | null;
 };

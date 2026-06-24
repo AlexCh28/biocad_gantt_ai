@@ -11,6 +11,8 @@ os.environ.setdefault(
     "DATABASE_URL",
     "postgresql+asyncpg://test:test@localhost:5432/test",
 )
+os.environ.setdefault("OPENROUTER_API_KEY", "test-fake-key-not-real")
+os.environ.setdefault("OPENROUTER_MODEL", "test/model")
 
 from app.main import app
 from app.schemas.plan import Task
@@ -18,6 +20,41 @@ from app.services.excel import REQUIRED_IMPORT_COLUMNS
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SAMPLE_PLAN_XLSX_PATH = REPO_ROOT / "examples" / "sample_plan.xlsx"
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--run-llm",
+        action="store_true",
+        default=False,
+        help="Run LLM integration tests that may call real OpenRouter API",
+    )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if config.getoption("--run-llm"):
+        return
+    skip_marker = pytest.mark.skip(reason="LLM integration tests disabled; use --run-llm")
+    for item in items:
+        if "llm_integration" in item.keywords:
+            item.add_marker(skip_marker)
+
+
+@pytest.fixture(autouse=True)
+def block_network(request: pytest.FixtureRequest) -> None:
+    if request.config.getoption("--run-llm") and "llm_integration" in request.keywords:
+        return
+
+    import pytest_socket
+
+    pytest_socket.disable_socket(allow_unix_socket=True)
+
+
+@pytest.fixture(autouse=True)
+def reset_agent_client() -> None:
+    import app.services.agent as agent_module
+
+    agent_module._client = None
 
 
 def build_xlsx(rows: list[dict[str, object]], columns: list[str] | None = None) -> bytes:
@@ -35,6 +72,7 @@ def make_task(
     predecessors: list[str] | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
+    start_offset_days: int = 0,
 ) -> Task:
     return Task(
         id=id,
@@ -43,6 +81,7 @@ def make_task(
         predecessors=predecessors or [],
         start_date=start_date,
         end_date=end_date,
+        start_offset_days=start_offset_days,
     )
 
 

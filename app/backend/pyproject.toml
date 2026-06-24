@@ -32,8 +32,18 @@ dev = [
     "pytest",
     "pytest-asyncio",
     "pytest-cov>=7.1.0",
+    "pytest-socket",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = [
+    "llm_integration: real OpenRouter/LLM calls; run only with --run-llm",
+]
+
+[tool.coverage.run]
+omit = ["app/mcp_server/server.py"]
+
+[tool.coverage.report]
+fail_under = 85

@@ -1,10 +1,12 @@
 from io import BytesIO
+from unittest.mock import AsyncMock, patch
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.routes.plan import CHAT_STUB_MESSAGE
+from app.llm.openrouter import OpenRouterAPIError
+from app.schemas.plan import ChatResponse, Task
 from tests.conftest import build_xlsx
 
 
@@ -180,7 +182,52 @@ def test_export_excel_empty_tasks(client: TestClient) -> None:
     assert dataframe.empty
 
 
-def test_chat_stub(client: TestClient) -> None:
+def test_chat_endpoint(client: TestClient) -> None:
+    tasks = [
+        {
+            "id": "task-1",
+            "name": "Задача",
+            "duration": 1,
+            "predecessors": [],
+        }
+    ]
+    updated_tasks = [
+        {
+            "id": "task-1",
+            "name": "Задача",
+            "duration": 1,
+            "predecessors": [],
+            "assignee": "Иван",
+            "start_date": "2026-01-06",
+            "end_date": "2026-01-07",
+            "start_offset_days": 0,
+        }
+    ]
+    mock_response = ChatResponse(
+        assistant_message="Готово. Изменил исполнителя.",
+        tasks=[Task.model_validate(task) for task in updated_tasks],
+    )
+
+    with patch(
+        "app.api.routes.plan.handle_chat_message",
+        new=AsyncMock(return_value=mock_response),
+    ):
+        response = client.post(
+            "/api/plan/chat",
+            json={"message": "Поменяй исполнителя на Ивана", "tasks": tasks},
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["assistant_message"] == "Готово. Изменил исполнителя."
+    assert payload["tasks"][0]["assignee"] == "Иван"
+
+
+def test_chat_without_openrouter_key_returns_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.core import config
+
+    monkeypatch.setattr(config.settings, "openrouter_api_key", "")
+
     tasks = [
         {
             "id": "task-1",
@@ -194,10 +241,37 @@ def test_chat_stub(client: TestClient) -> None:
         json={"message": "Измени план", "tasks": tasks},
     )
 
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["assistant_message"] == CHAT_STUB_MESSAGE
-    assert len(payload["tasks"]) == len(tasks)
-    assert payload["tasks"][0]["id"] == tasks[0]["id"]
-    assert payload["tasks"][0]["name"] == tasks[0]["name"]
-    assert payload["tasks"][0]["duration"] == tasks[0]["duration"]
+    assert response.status_code == 503
+    assert "not configured" in response.json()["detail"].lower()
+
+
+def test_chat_value_error_returns_400(client: TestClient) -> None:
+    tasks = [{"id": "task-1", "name": "Задача", "duration": 1, "predecessors": []}]
+
+    with patch(
+        "app.api.routes.plan.handle_chat_message",
+        new=AsyncMock(side_effect=ValueError("LLM вернул невалидный JSON")),
+    ):
+        response = client.post(
+            "/api/plan/chat",
+            json={"message": "test", "tasks": tasks},
+        )
+
+    assert response.status_code == 400
+    assert "невалидный JSON" in response.json()["detail"]
+
+
+def test_chat_openrouter_error_returns_502(client: TestClient) -> None:
+    tasks = [{"id": "task-1", "name": "Задача", "duration": 1, "predecessors": []}]
+
+    with patch(
+        "app.api.routes.plan.handle_chat_message",
+        new=AsyncMock(side_effect=OpenRouterAPIError("OpenRouter request failed")),
+    ):
+        response = client.post(
+            "/api/plan/chat",
+            json={"message": "test", "tasks": tasks},
+        )
+
+    assert response.status_code == 502
+    assert "OpenRouter request failed" in response.json()["detail"]

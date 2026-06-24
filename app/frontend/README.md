@@ -8,7 +8,7 @@ Frontend на React + TypeScript + Vite для AI-native планировщик�
 - отображается базовая диаграмма Ганта (`@svar-ui/react-gantt`) и список задач;
 - по клику на задачу открывается модальное окно с деталями задачи;
 - кнопки **Upload Excel** и **Export Excel**;
-- AI-чат подключён к `/api/plan/chat` (пока заглушка).
+- AI-чат подключён к `/api/plan/chat` (OpenRouter + MCP-compatible tools);
 
 ## Структура
 
@@ -56,7 +56,7 @@ npm run dev
 - `recalculatePlan(tasks, projectStartDate?)` — пересчёт дат
 - `importExcel(file)` — импорт `.xlsx`
 - `exportExcel(plan)` — экспорт `.xlsx` (возвращает `Blob`)
-- `sendChatMessage(message, tasks)` — chat-заглушка
+- `sendChatMessage(message, tasks)` — AI-чат: отправка команды, получение обновлённого плана
 
 ## Зависимости
 
@@ -85,6 +85,6 @@ npm run test:coverage   # прогон с отчётом о покрытии
 
 ## Следующие этапы
 
-- полноценный AI-чат через OpenRouter;
-- редактирование плана из чата;
-- улучшенный Gantt UI (drag-and-drop, inline edit).
+- улучшенный Gantt UI (drag-and-drop, inline edit);
+- история чата и undo/redo;
+- см. [`docs/ROADMAP_TO_PRODUCTION.md`](../../docs/ROADMAP_TO_PRODUCTION.md).

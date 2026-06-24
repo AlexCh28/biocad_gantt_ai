@@ -21,5 +21,9 @@ class Settings(BaseSettings):
     def cors_origins(self) -> list[str]:
         return [origin.strip() for origin in self.backend_cors_origins.split(",") if origin.strip()]
 
+    @property
+    def resolved_openrouter_model(self) -> str:
+        return self.openrouter_model or "openrouter/auto"
+
 
 settings = Settings()
