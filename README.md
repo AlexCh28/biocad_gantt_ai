@@ -54,8 +54,8 @@ biocad-gantt-ai/
     ├── dev/              # Скрипты локальной разработки
     │   ├── db/           # PostgreSQL
     │   ├── backend/      # Backend (FastAPI)
-    │   └── frontend/     # Frontend (Vite)
-    └── prod/             # Legacy-обёртки; канонический деплой — docker compose
+    │   └── frontend/     # Frontend (React)
+    └── prod/             # канонический деплой — docker compose
 ```
 
 ## Архитектура приложения
@@ -83,12 +83,12 @@ flowchart LR
 
 | Решение | Почему |
 |---------|--------|
-| Stateless plan API — план в каждом запросе | MVP: один пользователь, один план в сессии браузера |
-| MCP-compatible tools in-process, не отдельный MCP server | Быстрее MVP; [`server.py`](app/backend/app/mcp_server/server.py) — заготовка |
-| OpenRouter как LLM-провайдер | Единый API, выбор модели через env |
+| Stateless plan API — план в каждом запросе | MVP: один пользователь, один план в сессии браузера. Делается с расчетом на простую демонстрацию. |
+| MCP-compatible tools in-process, не отдельный MCP server | Быстрее для создания MVP; [`server.py`](app/backend/app/mcp_server/server.py) — заготовка |
+| OpenRouter как LLM-провайдер | Такое условие задания |
 | PostgreSQL в compose, но без ORM-моделей плана | Подготовка к персистентности; Alembic настроен |
-| Деплой через `docker compose` из корня | Единый способ для internal/demo MVP |
-| Unit-тесты offline (pytest-socket, mock LLM) | CI без трат токенов OpenRouter |
+| Деплой через `docker compose` из корня | Единый способ для быстрого разворачивания MVP |
+| Unit-тесты offline (pytest-socket, mock LLM) | Тесты не должны тратить токены |
 
 ## Архитектура окружения
 
@@ -112,7 +112,7 @@ flowchart LR
 
 PostgreSQL работает в Docker. Данные хранятся в `local/db/data/`.
 
-### 2. Остановка dev-инфраструктуры
+Остановка PostgreSQL
 
 ```bash
 ./scripts/dev/db/down.sh
@@ -189,10 +189,10 @@ npm install && npm run test:run
 | Архитектура MVP | Планирование структуры backend/frontend, docker-compose | Обсуждение подходов: stateless API, MCP in-process |
 | Backend | FastAPI routes, schedule engine, excel import/export, agent + tools, pytest | Промпты для сложных задач |
 | Frontend | React-компоненты, planApi, Gantt, ChatPanel, Vitest | UX-идеи |
-| DevOps | Dockerfile, nginx proxy, настройка домена biocad.alex28.ru | — |
+| DevOps | Dockerfile, nginx proxy | Настройка домена biocad.alex28.ru |
 | Документация | README, ROADMAP | Структура разделов |
 
-Типичный рабочий процесс: ChatGPT — обсуждение подхода и формулировка задачи; Cursor — реализация, рефакторинг, тесты и отладка по коду репозитория.
+Типичный рабочий процесс: ChatGPT — обсуждение подхода и формулировка задачи; Cursor — реализация, тесты и отладка по коду репозитория.
 
 ## Реализованный этап: модель плана и API
 
@@ -290,21 +290,7 @@ LLM выбирает одно действие: `add_task`, `update_task`, `move
 
 Backend применяет action через [`app/backend/app/mcp_server/tools.py`](app/backend/app/mcp_server/tools.py). Полноценный отдельный MCP server process — в [roadmap](docs/ROADMAP_TO_PRODUCTION.md).
 
-### Проверка chat API
-
-```bash
-# Получить seed-план
-curl -s http://localhost:8000/api/plan/seed -o /tmp/seed.json
-
-# Отправить команду (подставьте tasks из seed.json)
-curl -X POST http://localhost:8000/api/plan/chat \
-  -H "Content-Type: application/json" \
-  -d '{"message":"Поменяй исполнителя задачи \"Разработка backend API\" на Иван","tasks":[...]}'
-```
-
-Без `OPENROUTER_API_KEY` endpoint вернёт `500`.
-
-## Validation and errors
+## Валидация и ошибки
 
 Backend возвращает ошибки в формате FastAPI `{"detail": "..."}`. Frontend показывает текст `detail` пользователю.
 
@@ -339,31 +325,7 @@ Backend возвращает ошибки в формате FastAPI `{"detail": 
 
 ## Docker
 
-### Локальная разработка
-
-PostgreSQL:
-
-```bash
-./scripts/dev/db/up.sh
-```
-
-Backend локально:
-
-```bash
-cd app/backend
-uv sync
-uv run uvicorn app.main:app --reload
-```
-
-Frontend локально:
-
-```bash
-cd app/frontend
-npm install
-npm run dev
-```
-
-### Полный запуск через Docker (канонический деплой MVP)
+### Полный запуск через Docker
 
 Чеклист перед деплоем:
 
@@ -371,20 +333,8 @@ npm run dev
 2. `cp app/backend/.env.example app/backend/.env` и указать `OPENROUTER_API_KEY`
 3. `docker compose -f docker-compose.yaml up --build -d`
 4. Проверить (локально): http://localhost:8080, http://localhost:8000/health, http://localhost:8000/docs
-5. Smoke: seed → chat → export Excel
 
 После смены `VITE_API_BASE_URL` нужен **rebuild** frontend-образа (`up --build`).
-
-```bash
-docker compose -f docker-compose.yaml up --build
-```
-
-После запуска (локально):
-
-- frontend: http://localhost:8080
-- backend: http://localhost:8000
-- Swagger: http://localhost:8000/docs
-- PostgreSQL: localhost:5432
 
 ### Деплой на домен (biocad.alex28.ru)
 
@@ -400,9 +350,6 @@ Frontend в Docker проксирует `/api/*` и `/health` на backend-ко�
 - http://biocad.alex28.ru/ — SPA
 - http://biocad.alex28.ru/health — `{"status":"ok"}`
 - http://biocad.alex28.ru/docs — Swagger
-- DevTools → Network: запросы на `/api/plan/*`, не на `localhost:8000`
-
-Если Swagger не загружает схему, добавьте на host nginx проксирование `/openapi.json` → `localhost:8000/openapi.json`.
 
 Остановка:
 
@@ -410,24 +357,6 @@ Frontend в Docker проксирует `/api/*` и `/health` на backend-ко�
 docker compose -f docker-compose.yaml down
 ```
 
-Данные PostgreSQL сохраняются в `local/db/data/`.
-
-## Примечания
-
-- **Диаграмма Ганта** использует `@svar-ui/react-gantt` с базовой отрисовкой seed/import-плана.
-- **PostgreSQL** для dev запускается через Docker Compose; plan endpoints пока не используют БД.
-- **Деплой MVP** — `docker compose -f docker-compose.yaml up --build` из корня; `scripts/prod/` — legacy-обёртки над compose.
-
 ## Дорожная карта (следующие этапы)
-
-- [x] Тестовые/seed-данные для диаграммы Ганта
-- [x] Базовая отрисовка диаграммы Ганта с `@svar-ui/react-gantt`
-- [x] Импорт Excel
-- [x] Экспорт Excel
-- [x] UI AI-чата и интеграция с backend
-- [x] MCP-compatible tools для работы с планом
-- [x] Интеграция с OpenRouter LLM
-- [ ] Персистентность PostgreSQL (модели + миграции)
-- [x] Продакшен-деплой (Docker: postgres + backend + frontend)
 
 Полный документ: [Roadmap to production](docs/ROADMAP_TO_PRODUCTION.md) — технические долги, риски, порядок закрытия до боевого состояния.

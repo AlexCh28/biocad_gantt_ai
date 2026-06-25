@@ -1,6 +1,8 @@
 # Roadmap to Production
 
-Дорожная карта после MVP AI-чата. Целевой сценарий деплоя: **Docker Compose на одном сервере**, internal/demo MVP.
+Дорожная карта после MVP AI-чата. Целевой сценарий деплоя: **Docker Compose на одном сервере**.
+
+Документ фиксирует: что уже сделано, осознанные ограничения, технический долг по слоям, риски и порядок закрытия.
 
 ## Статус MVP (выполнено)
 
@@ -14,7 +16,7 @@
 
 ## Осознанно принятые ограничения MVP
 
-Эти пункты **не блокируют деплой** internal/demo MVP и сняты с активного backlog как осознанные решения:
+Эти пункты **не блокируют деплой** MVP:
 
 | Ограничение | Обоснование |
 |-------------|-------------|
@@ -27,14 +29,44 @@
 | Нет OpenRouter fallback/retry/очереди | Ошибка 502 пользователю достаточна для MVP |
 | Нет лимитов на размер плана | Seed ~6 задач; риск принят |
 | Нет аудит-лога действий агента | Логи uvicorn достаточны для demo |
-| `scripts/prod/` — legacy-обёртки | Канонический деплой — `docker compose` |
 | Chat history только в React state | Потеря при refresh — OK для demo |
 | Health check без проверки DB/OpenRouter | Простой liveness для compose |
 | Frontend без CI workflow | Локальные тесты; CI — post-MVP |
+| `duration` = календарные дни, не рабочие | Схема говорит «рабочие дни», `schedule.py` использует `timedelta`; выходные не учитываются |
+| `project_start_date` по умолчанию = `date.today()` | Seed/import недетерминированны между днями |
+| PostgreSQL обязателен при старте, но не используется API | Engine создаётся в `db/session.py`, routes stateless |
+| Нет лимита размера Excel-загрузки | `file.read()` без cap в `plan.py` |
+| Нет ограничений на `ChatRequest.message` / размер плана | Риск token blow-up; принят для demo |
+| Смешение языков в ошибках API | OpenRouter config — EN (`"OpenRouter API key is not configured."`), остальное — RU |
+
+## Технический долг — Backend
+
+### Дублирование логики
+
+- **Валидация задач** — `app/backend/app/schemas/plan.py` → `services/schedule.py` → `services/excel.py` → `mcp_server/tools.py`
+- **Dispatch agent-действий** — одинаковый `if/elif` на 9 actions в `validate_agent_payload` (`schemas/agent.py`) и `apply_agent_command` (`mcp_server/tools.py`)
+- **Двойная валидация agent payload** — в `services/agent.py` и снова в `apply_agent_command`
+- **Дублированный Excel error message** — в `services/excel.py` и broad `except Exception` в route
+
+### Реализация
+
+- **Рабочие vs календарные дни** — `duration` в схеме описан как «рабочие дни», реализация — `timedelta(days=...)`
+- **Excel import пересоздаёт ID** — всегда `task-1`, `task-2`, … (`services/excel.py`); ID из предыдущего export теряются
+- **Excel export молча отбрасывает неизвестные predecessor ID** — data loss вместо ошибки
+- **Жёстко зашитые русские колонки** в `services/excel.py`
+- **`add_dependency` без ранней проверки циклов** — цикл ловится только при recalculate
+
+## Технический долг — Тесты и CI
+
+### Frontend
+
+- Нет GitHub Actions workflow для frontend (`npm run test:run`, `oxlint`)
+- Нет coverage threshold (в отличие от backend 85%)
+- Нет E2E (Playwright/Cypress)
 
 ## Что не хватает для «настоящего» продакшена
 
-### Блокеры при выходе за internal demo
+### Блокеры
 
 1. **Авторизация и изоляция проектов** (multi-tenant)
 2. **Персистентность планов** в PostgreSQL (ORM-модели + Alembic-миграции + API)
@@ -42,7 +74,7 @@
 4. **Rate limiting** и лимиты на chat / размер плана
 5. **Секреты вне git** (env / secrets manager)
 
-### Улучшения (не блокируют internal demo)
+### Улучшения
 
 - История чата и undo/redo (версионирование плана)
 - Confirmation для опасных операций (`delete_task`, массовые изменения)
@@ -54,18 +86,25 @@
 - Frontend CI workflow
 - Миграции при старте backend-контейнера
 - Health check с проверкой DB
+- Согласование рабочих/календарных дней в schedule engine
+- OpenAPI codegen для frontend types
+- Удаление dead code (CSS, unused API exports)
 
 ## Риски текущего деплоя
 
-| Риск | Влияние | Митигация на demo |
-|------|---------|-------------------|
-| Зависимость от OpenRouter | Чат недоступен при сбое/лимите | Сообщение 502; Excel/Gantt работают без LLM |
-| Нет auth | Любой в сети может вызывать API | Деплой только во внутренней сети / VPN |
-| Потеря плана при refresh | Потеря несохранённых правок | Export Excel; persistence — post-MVP |
-| Ошибки LLM (неверный action) | Некорректное изменение плана | Валидация на backend; пользователь видит ошибку |
-| Стоимость OpenRouter | Расход токенов | Internal demo; лимиты — post-MVP |
-| CORS и домен деплоя | Запросы с неразрешённого origin заблокированы | `biocad.alex28.ru` настроен в compose; при смене домена обновить `BACKEND_CORS_ORIGINS` |
-| Hardcoded DB credentials в compose | Небезопасно для публичного деплоя | OK для internal; вынести в secrets позже |
+| Риск | Влияние |
+|------|---------|
+| Зависимость от OpenRouter | Чат недоступен при сбое/лимите |
+| Нет auth | Любой в сети может вызывать API |
+| Потеря плана при refresh | Потеря несохранённых правок |
+| Ошибки LLM (неверный action) | Некорректное изменение плана |
+| Стоимость OpenRouter | Расход токенов |
+| CORS и домен деплоя | Запросы с неразрешённого origin заблокированы |
+| Hardcoded DB credentials в compose | Небезопасно для публичного деплоя |
+| Blocking sync в async routes | Деградация под нагрузкой |
+| Недетерминированные даты seed | Разный результат по дням |
+| Excel ID reassignment | Потеря ID при re-import |
+| Prompt injection / большой план в chat | Расход токенов, деградация ответа |
 
 ## Порядок закрытия (post-MVP phases)
 
@@ -86,7 +125,7 @@ flowchart TD
 
 ### Phase 0 — Deploy MVP (текущий этап)
 
-- Docker Compose из корня, документация, smoke-тесты
+- Docker Compose из корня, документация
 - Деплой во внутреннюю сеть
 - Демо-видео (`docs/demo.mp4`) и пример Excel (`examples/sample_plan.xlsx`) в репозитории
 
@@ -95,14 +134,14 @@ flowchart TD
 - ORM-модели проекта и плана
 - Первая Alembic-миграция
 - API: сохранение/загрузка плана из PostgreSQL
-- `alembic upgrade` при старте backend-контейнера
 
 ### Phase 2 — Security
 
 - Авторизация (JWT / OAuth / corporate SSO)
-- Multi-tenant изоляция проектов
 - HTTPS через reverse proxy
 - Rate limiting на `/api/plan/chat`
+- Лимиты на размер плана и `ChatRequest.message`
+- Upload size limit для Excel
 
 ### Phase 3 — Reliability
 
@@ -119,7 +158,7 @@ flowchart TD
 
 ### Phase 5 — Platform
 
-- Полноценный отдельный MCP server process
+- Полноценный отдельный MCP server process (FastMCP)
 - E2E-тесты chat flow
 - Frontend CI workflow в GitHub Actions
 
